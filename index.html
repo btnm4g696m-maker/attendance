@@ -809,7 +809,7 @@
         <input type="text" id="setBankInfo" class="form-input" />
       </div>
       <div class="form-group">
-        <label class="form-label">PayMe 收款連結</label>
+        <label class="form-label">PayMe 收款連結（僅顯示於收據圖，免在 WhatsApp 彈出紅框圖示）</label>
         <input type="text" id="setPaymeUrl" class="form-input" />
       </div>
       <button class="btn btn-primary btn-block" onclick="savePaymentSettings()">儲存收款與機構設定</button>
@@ -1007,7 +1007,7 @@
     function createEmptyState() {
       return {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '3.6-pwa-shell',
+        version: '3.8-pwa-shell',
         settings: {
           orgName: 'JTI',
           regionLabel: '屯元天',
@@ -1051,7 +1051,7 @@
     function saveState() {
       const toSave = {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '3.6-pwa-shell',
+        version: '3.8-pwa-shell',
         settings: state.settings,
         students: state.students,
         sessions: state.sessions,
@@ -1803,7 +1803,7 @@
       return digits;
     }
 
-    /* Plan A: Copy Receipt PNG to Clipboard + Launch WhatsApp with Pre-filled Text */
+    /* Friendly Natural WhatsApp Message (No Stiff Tone, No PayMe Link Banner) */
     async function shareWhatsAppBill(encodedKey) {
       const key = decodeURIComponent(encodedKey);
       const bills = computeMonthlyBills();
@@ -1812,27 +1812,35 @@
 
       const monthTitle = formatMonthTitle(state.currentMonth);
       const lines = [
-        `【${state.settings.orgName} 跳繩班學費通知 - ${monthTitle}】`,
-        `學生：${bill.displayName}`,
-        ``
+        `【${state.settings.orgName} ${monthTitle}學費】`
       ];
 
-      bill.members.forEach(m => {
+      if (bill.members.length === 1) {
+        const m = bill.members[0];
+        lines.push(`學生：${m.stu.name}（共${m.count}堂）`);
         if (m.count > 0) {
-          lines.push(`▸ ${m.stu.name}（共 ${m.count} 堂 / ${m.hours} 小時）：$${m.fee}`);
-          lines.push(`  上課日期：${m.dates.join('、')}`);
+          lines.push(`上課日期：${m.receiptDates.join('、')}`);
         } else {
-          lines.push(`▸ ${m.stu.name}：本月暫無上課紀錄`);
+          lines.push(`上課日期：今個月未有上堂紀錄`);
         }
-      });
+        lines.push(`學費：$${bill.totalFee.toLocaleString()}`);
+      } else {
+        lines.push(`學生：${bill.displayName}（共${bill.totalCount}堂）`);
+        bill.members.forEach(m => {
+          if (m.count > 0) {
+            lines.push(`• ${m.stu.name}（${m.count}堂）：${m.receiptDates.join('、')}（$${m.fee}）`);
+          } else {
+            lines.push(`• ${m.stu.name}：今個月未有上堂紀錄`);
+          }
+        });
+        lines.push(`合共：$${bill.totalFee.toLocaleString()}`);
+      }
 
       lines.push(``);
-      lines.push(`💰 本月應繳總額：$${bill.totalFee.toLocaleString()}`);
-      lines.push(`------------------------`);
-      if (state.settings.fpsPhone) lines.push(`📱 轉數快 (FPS)：${state.settings.fpsPhone}`);
-      if (state.settings.bankInfo) lines.push(`🏦 銀行轉帳：${state.settings.bankInfo}`);
-      if (state.settings.paymeUrl) lines.push(`💳 PayMe 連結：${state.settings.paymeUrl}`);
-      lines.push(`付款後請截圖回覆，謝謝支持！🙏`);
+      if (state.settings.fpsPhone) lines.push(`FPS：${state.settings.fpsPhone}`);
+      if (state.settings.bankInfo) lines.push(`${state.settings.bankInfo}`);
+      lines.push(`入數後請截圖覆返我，唔該晒🙏`);
+      lines.push(`如有錯漏請通知我🫡`);
 
       let copiedImage = false;
       try {
@@ -2015,7 +2023,7 @@
     function exportBackupJson() {
       const payload = {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '3.6-pwa-shell',
+        version: '3.8-pwa-shell',
         exportedAt: new Date().toISOString(),
         settings: state.settings,
         students: state.students,
