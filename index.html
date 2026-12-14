@@ -248,30 +248,6 @@
       line-height: 1.5;
     }
 
-    /* Two-Step Send Box */
-    .step-card {
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 11px 12px;
-      margin-bottom: 10px;
-      text-align: left;
-      background: #f8fafc;
-    }
-
-    .step-card.highlight {
-      border: 1.5px solid #22c55e;
-      background: #f0fdf4;
-    }
-
-    .step-badge {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 999px;
-      margin-bottom: 5px;
-    }
-
     /* Session Pills */
     .session-scroll {
       display: flex;
@@ -818,7 +794,7 @@
         </label>
       </div>
       <div style="font-size:12px; color:var(--text-muted); padding: 0 2px 8px; line-height:1.45;">
-        💡 撳「💬 WhatsApp 帳單」會<b>先複製收據圖並開空白對話框</b>，貼上圖片發送後，切返嚟撳一下即可發送文字（令文字排喺對話框最底）。
+        💡 撳「💬 WhatsApp 帳單」會<b>自動複製帳單文字</b>並彈出分享選單；揀 <b>WhatsApp → 家長</b> 後，喺底部「新增說明文字」撳貼上即圖文同一格發送。
       </div>
       <div id="billingList"></div>
     </div>
@@ -1040,37 +1016,6 @@
     </div>
   </div>
 
-  <!-- Modal: Two-Step WhatsApp Send (Image First, Text Last) -->
-  <div id="waTwoStepModal" class="modal-backdrop">
-    <div class="modal-box">
-      <div class="modal-header">
-        <div class="modal-title" id="waStepModalTitle">📤 先發收據圖、後發文字</div>
-        <button class="close-btn" onclick="closeModal('waTwoStepModal')">✕</button>
-      </div>
-
-      <div class="step-card">
-        <span class="step-badge" style="background:#dbeafe; color:#1e40af;">第 1 步：先發收據圖</span>
-        <div id="waStep1Status" style="font-size:12px; color:#334155; line-height:1.45; margin-bottom:8px;">
-          ✅ 收據圖已複製！入到 WhatsApp 空白輸入欄撳<b>「貼上」→「發送」</b>，圖片就會排喺上面。
-        </div>
-        <button type="button" class="btn btn-outline btn-sm btn-block" onclick="reopenWhatsAppForImage()">
-          1️⃣ 打開 WhatsApp 空白對話（貼上圖片）
-        </button>
-      </div>
-
-      <div class="step-card highlight">
-        <span class="step-badge" style="background:#dcfce7; color:#15803d;">第 2 步：發完圖片後，撳下面發送文字（放最底）</span>
-        <div id="waStep2Preview" class="template-preview-box" style="margin-top:2px; margin-bottom:9px; background:#fff;"></div>
-        <button type="button" class="btn btn-whatsapp btn-block" style="padding:11px 14px; font-size:14px;" onclick="sendWhatsAppTextStep2()">
-          2️⃣ 發送帳單文字（排在對話最底）
-        </button>
-        <button type="button" class="btn btn-outline btn-sm btn-block" style="margin-top:6px;" onclick="copyWhatsAppTextOnly()">
-          📋 僅複製帳單文字
-        </button>
-      </div>
-    </div>
-  </div>
-
   <!-- Modal: Receipt Image Preview -->
   <div id="receiptModal" class="modal-backdrop">
     <div class="modal-box" style="text-align:center;">
@@ -1107,12 +1052,6 @@
       '賽馬會屯門蝴蝶灣體育館'
     ];
 
-    let activeWaSendState = {
-      waPhone: '',
-      messageText: '',
-      displayName: ''
-    };
-
     function getDefaultMonth() {
       const now = new Date();
       const y = now.getFullYear();
@@ -1123,7 +1062,7 @@
     function createEmptyState() {
       return {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '4.1-pwa-shell',
+        version: '4.2-pwa-shell',
         settings: {
           orgName: 'JTI',
           regionLabel: '屯門/天水圍',
@@ -1175,7 +1114,7 @@
     function saveState() {
       const toSave = {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '4.1-pwa-shell',
+        version: '4.2-pwa-shell',
         settings: state.settings,
         students: state.students,
         sessions: state.sessions,
@@ -1920,11 +1859,17 @@
       return canvas;
     }
 
-    function normalizeHkWhatsAppPhone(rawPhone) {
-      const digits = (rawPhone || '').replace(/\D/g, '');
-      if (!digits) return '';
-      if (digits.length === 8) return '852' + digits;
-      return digits;
+    function dataURLtoFile(dataUrl, filename) {
+      const arr = dataUrl.split(',');
+      const mimeMatch = arr[0].match(/:(.*?);/);
+      const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+      const bstr = atob(arr[1]);
+      let n = bstr.length;
+      const u8arr = new Uint8Array(n);
+      while (n--) {
+        u8arr[n] = bstr.charCodeAt(n);
+      }
+      return new File([u8arr], filename, { type: mime });
     }
 
     function renderWhatsAppMessageFromTemplate(templateStr, vars) {
@@ -1938,8 +1883,8 @@
         .replace(/\{堂數\}/g, String(vars.sessionCount));
     }
 
-    /* Two-Step WhatsApp Bill: Image FIRST, Text SECOND (at bottom of chat) */
-    async function shareWhatsAppBill(encodedKey) {
+    /* Method A: Native Share Receipt Image + Auto-Copy Billing Text in Background */
+    function shareWhatsAppBill(encodedKey) {
       const key = decodeURIComponent(encodedKey);
       const bills = computeMonthlyBills();
       const bill = bills.find(b => b.key === key);
@@ -1959,86 +1904,40 @@
         sessionCount: bill.totalCount
       });
 
-      const waPhone = normalizeHkWhatsAppPhone(bill.parentPhone);
-      activeWaSendState = {
-        waPhone,
-        messageText,
-        displayName: bill.displayName
-      };
+      const canvas = buildReceiptCanvas(bill);
+      const dataUrl = canvas.toDataURL('image/png');
+      const safeName = bill.displayName.replace(/[\\/:*?"<>|]/g, '_');
+      const filename = `${state.settings.orgName}_收據_${safeName}_${state.currentMonth}.png`;
+      const receiptFile = dataURLtoFile(dataUrl, filename);
 
-      let copiedImage = false;
-      try {
-        const canvas = buildReceiptCanvas(bill);
-        if (navigator.clipboard && window.ClipboardItem) {
-          const blobPromise = new Promise((resolve, reject) => {
-            canvas.toBlob(blob => {
-              if (blob) resolve(blob);
-              else reject(new Error('Blob failed'));
-            }, 'image/png');
-          });
-          await navigator.clipboard.write([
-            new ClipboardItem({ 'image/png': blobPromise })
-          ]);
-          copiedImage = true;
-        }
-      } catch (err) {
-        copiedImage = false;
+      if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [receiptFile] }))) {
+        showToast('📋 已複製帳單文字！揀 WhatsApp 家長後喺「說明文字」貼上即可', 4200);
+        // 同步即時呼叫 iOS 原生分享選單（保留最高優先級手勢權限）
+        navigator.share({
+          files: [receiptFile]
+        }).catch((err) => {
+          if (err && err.name !== 'AbortError') {
+            document.getElementById('receiptPreviewImg').src = dataUrl;
+            const dl = document.getElementById('receiptDownloadLink');
+            dl.href = dataUrl;
+            dl.download = filename;
+            document.getElementById('receiptModal').classList.add('open');
+            showToast('📋 已複製帳單文字！可長按儲存收據圖發送', 3600);
+          }
+        });
+      } else {
+        document.getElementById('receiptPreviewImg').src = dataUrl;
+        const dl = document.getElementById('receiptDownloadLink');
+        dl.href = dataUrl;
+        dl.download = filename;
+        document.getElementById('receiptModal').classList.add('open');
+        showToast('📋 已複製帳單文字！可長按儲存收據圖發送', 3600);
       }
 
-      document.getElementById('waStepModalTitle').textContent = `📤 發送帳單：${bill.displayName}`;
-      document.getElementById('waStep2Preview').textContent = messageText;
-      document.getElementById('waStep1Status').innerHTML = copiedImage
-        ? `✅ 收據圖已複製！入到 WhatsApp <b>空白輸入欄</b> 撳<b>「貼上」→「發送」</b>，圖片就會排喺上面。`
-        : `⚠️ 裝置未支援自動複製圖片，請先按「🖼️ 收據圖」儲存圖片再發送。`;
-      document.getElementById('waTwoStepModal').classList.add('open');
-
-      if (copiedImage) {
-        showToast('✅ 已複製收據圖！先喺 WhatsApp 貼上圖片發送', 3600);
-        const waEmptyChatUrl = waPhone
-          ? `https://api.whatsapp.com/send?phone=${waPhone}`
-          : `https://api.whatsapp.com/send`;
-        setTimeout(() => {
-          window.location.href = waEmptyChatUrl;
-        }, 280);
+      // 緊接背景寫入剪貼簿（圖文同一格發送，免切回 App 再 Copy）
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(messageText).catch(() => {});
       }
-    }
-
-    function reopenWhatsAppForImage() {
-      const waEmptyChatUrl = activeWaSendState.waPhone
-        ? `https://api.whatsapp.com/send?phone=${activeWaSendState.waPhone}`
-        : `https://api.whatsapp.com/send`;
-      window.location.href = waEmptyChatUrl;
-    }
-
-    async function sendWhatsAppTextStep2() {
-      const msg = activeWaSendState.messageText || '';
-      if (!msg) return;
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(msg);
-        }
-      } catch (e) {}
-
-      const encodedText = encodeURIComponent(msg);
-      const waTextUrl = activeWaSendState.waPhone
-        ? `https://api.whatsapp.com/send?phone=${activeWaSendState.waPhone}&text=${encodedText}`
-        : `https://api.whatsapp.com/send?text=${encodedText}`;
-
-      closeModal('waTwoStepModal');
-      window.location.href = waTextUrl;
-    }
-
-    async function copyWhatsAppTextOnly() {
-      const msg = activeWaSendState.messageText || '';
-      if (!msg) return;
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(msg);
-          showToast('✅ 已複製帳單文字，可切返 WhatsApp 貼上');
-          return;
-        }
-      } catch (e) {}
-      showToast('請長按上方文字框手動複製');
     }
 
     function generateReceiptImage(encodedKey) {
@@ -2231,7 +2130,7 @@
     function exportBackupJson() {
       const payload = {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '4.1-pwa-shell',
+        version: '4.2-pwa-shell',
         exportedAt: new Date().toISOString(),
         settings: state.settings,
         students: state.students,
