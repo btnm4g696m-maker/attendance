@@ -1883,7 +1883,30 @@
         .replace(/\{堂數\}/g, String(vars.sessionCount));
     }
 
-    /* Method A: Native Share Receipt Image + Auto-Copy Billing Text in Background */
+    function copyTextToClipboardFirst(text) {
+      let copied = false;
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '0';
+        ta.style.left = '-9999px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) {}
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+      return copied;
+    }
+
+    /* Method A: Sync Copy Text FIRST + Native Share Receipt Image */
     function shareWhatsAppBill(encodedKey) {
       const key = decodeURIComponent(encodedKey);
       const bills = computeMonthlyBills();
@@ -1904,15 +1927,18 @@
         sessionCount: bill.totalCount
       });
 
+      // 1. 必須喺彈出分享選單「之前」同步寫入剪貼簿，否則 iOS Safari 失去焦點會拒絕寫入
+      copyTextToClipboardFirst(messageText);
+
       const canvas = buildReceiptCanvas(bill);
       const dataUrl = canvas.toDataURL('image/png');
       const safeName = bill.displayName.replace(/[\\/:*?"<>|]/g, '_');
       const filename = `${state.settings.orgName}_收據_${safeName}_${state.currentMonth}.png`;
       const receiptFile = dataURLtoFile(dataUrl, filename);
 
+      // 2. 隨即彈出 iOS 原生分享選單傳送收據圖
       if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [receiptFile] }))) {
         showToast('📋 已複製帳單文字！揀 WhatsApp 家長後喺「說明文字」貼上即可', 4200);
-        // 同步即時呼叫 iOS 原生分享選單（保留最高優先級手勢權限）
         navigator.share({
           files: [receiptFile]
         }).catch((err) => {
@@ -1932,11 +1958,6 @@
         dl.download = filename;
         document.getElementById('receiptModal').classList.add('open');
         showToast('📋 已複製帳單文字！可長按儲存收據圖發送', 3600);
-      }
-
-      // 緊接背景寫入剪貼簿（圖文同一格發送，免切回 App 再 Copy）
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(messageText).catch(() => {});
       }
     }
 
