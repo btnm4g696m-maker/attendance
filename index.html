@@ -6,6 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="JTI點名通" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" href="" />
   <title>JTI 教練點名通</title>
   <style>
     :root {
@@ -85,20 +86,6 @@
       display: flex;
       align-items: center;
       gap: 4px;
-    }
-
-    /* Standalone PWA Warning Banner */
-    .pwa-warning-banner {
-      background: #fef3c7;
-      border-bottom: 1px solid #fcd34d;
-      color: #92400e;
-      padding: 8px 14px;
-      font-size: 12px;
-      line-height: 1.45;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
     }
 
     /* Month Selector Bar */
@@ -869,12 +856,6 @@
     </div>
   </header>
 
-  <!-- Warning if opened in Standalone Home Screen PWA (iOS isolates storage from Safari) -->
-  <div id="pwaStorageNotice" class="pwa-warning-banner hidden">
-    <span>⚠️ 你正使用主畫面獨立視窗，資料與 Safari 瀏覽器分開儲存；如要自動接收 iOS 捷徑日曆匯入，請直接用 <b>Safari</b> 開啟網頁。</span>
-    <button class="btn btn-xs" style="background:#f59e0b; color:#fff; flex-shrink:0;" onclick="dismissPwaNotice()">知道了</button>
-  </div>
-
   <!-- Month Bar -->
   <div class="month-bar">
     <div class="month-nav">
@@ -928,7 +909,7 @@
 
       <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-top:8px;">
         <button class="btn btn-primary btn-sm" onclick="openAddSessionModalForWeek()">＋ 手動新增練習</button>
-        <button class="btn btn-calendar btn-sm" onclick="syncWeekToIphoneCalendar()">📅 同步本週至 iPhone 日曆</button>
+        <button class="btn btn-calendar btn-sm" onclick="syncWeekToIphoneCalendar()">📤 匯出本週至 iPhone 日曆</button>
       </div>
 
       <!-- Optional Week-Wide Note -->
@@ -938,23 +919,23 @@
       </div>
     </div>
 
-    <!-- Import from iPhone Calendar / SmartPLAY Text -->
+    <!-- One-Tap Clipboard & SmartPLAY / Calendar Import inside Standalone App -->
     <div class="card">
-      <div class="card-title" style="margin-bottom:6px;">
-        <span>📲 從 iPhone 日曆 / SmartPLAY 匯入book場</span>
-        <button class="btn btn-outline btn-xs" onclick="toggleCalendarImportPanel()" id="toggleCalImportBtn">展開匯入</button>
+      <div class="card-title" style="margin-bottom:8px;">
+        <span>📲 匯入訂場（日曆 / 康體通 SmartPLAY）</span>
+        <button class="btn btn-outline btn-xs" onclick="toggleCalendarImportPanel()" id="toggleCalImportBtn">手動貼上</button>
       </div>
-      <div id="calendarImportPanel" class="hidden">
-        <div class="info-callout" style="margin-bottom:8px;">
-          <b>方法 1：</b>複製 SmartPLAY 確認通知或 iPhone 日曆行程文字貼喺下面，自動識別日期、時間同體育館，並<b>自動合併同日連續時段</b>（如 6-7pm + 7-8pm → 6-8pm）。<br/>
-          <b>方法 2：</b>iPhone <b>「捷徑 (Shortcuts)」</b> 開啟網址 <code style="background:#dbeafe; padding:1px 4px; border-radius:4px;">?cal=行程內容</code>（請用 <b>Safari</b> 開啟網頁以共用資料）。
-        </div>
-        <textarea id="smartImportTextarea" class="form-input" rows="3" style="font-size:13px; margin-bottom:8px;" placeholder="貼上訂場文字，例如：&#10;18/12/2026 18:00-20:00 天水圍體育館&#10;20/12/2026 12:00-14:00 兆麟體育館"></textarea>
-        <div style="display:flex; gap:8px;">
-          <button class="btn btn-primary btn-sm" style="flex:1;" onclick="parseAndImportScheduleText()">⚡ 自動識別並加入課堂</button>
-          <button class="btn btn-outline btn-sm" onclick="triggerIcsFileImport()">📂 匯入 .ics 日曆檔</button>
-          <input type="file" id="importIcsInput" accept=".ics,text/calendar" class="hidden" onchange="handleIcsFileImport(event)" />
-        </div>
+      <div style="display:grid; grid-template-columns: 1.4fr 0.6fr; gap:8px;">
+        <button class="btn btn-accent btn-sm" onclick="oneTapClipboardImport()">📋 一鍵貼上日曆 / 訂場</button>
+        <button class="btn btn-outline btn-sm" onclick="triggerIcsFileImport()">📂 .ics 檔</button>
+        <input type="file" id="importIcsInput" accept=".ics,text/calendar" class="hidden" onchange="handleIcsFileImport(event)" />
+      </div>
+      <div style="font-size:11.5px; color:var(--text-muted); margin-top:6px; line-height:1.45;">
+        先複製日曆／康體通確認文字（或行「複製日曆捷徑」），再撳上方綠色掣即可直接寫入本 App 並自動合併連場。
+      </div>
+      <div id="calendarImportPanel" class="hidden" style="margin-top:9px; border-top:1px solid var(--border); padding-top:9px;">
+        <textarea id="smartImportTextarea" class="form-input" rows="3" style="font-size:13px; margin-bottom:8px;" placeholder="貼上訂場文字（支援多行康體通確認文字或日曆行程），例如：&#10;18/12/2026 18:00-19:00 屏山天水圍體育館&#10;18/12/2026 19:00-20:00 屏山天水圍體育館"></textarea>
+        <button class="btn btn-primary btn-sm btn-block" onclick="parseAndImportScheduleText()">⚡ 自動識別並加入課堂</button>
       </div>
     </div>
 
@@ -983,7 +964,6 @@
       <div style="font-size:12px; color:var(--text-muted); padding: 0 2px 8px; line-height:1.45;">
         按學生<b>常規上堂日（五／六／日）</b>自動篩選場地；如要臨時通知某幾位家長（例如週六 Studio 5-7pm），可直接用下方篩選或點按該家長名下嘅日期按鈕微調。
       </div>
-      <!-- Quick Filter Bar for Parents -->
       <div id="parentFilterBar" style="display:flex; flex-wrap:wrap; gap:5px; padding: 0 2px 9px;"></div>
       <div id="parentNotifierList"></div>
     </div>
@@ -1035,7 +1015,7 @@
     <div class="card">
       <div class="card-title">🔐 本機安全鎖與離線備份</div>
       <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px; line-height:1.5;">
-        所有學生、課堂及收費紀錄均只儲存在此 iPhone 瀏覽器本機空間，絕不上傳任何伺服器。建議每月埋數後匯出備份檔留底。
+        所有學生、課堂及收費紀錄均只儲存在此 iPhone 本機空間，絕不上傳任何伺服器。建議每月埋數後匯出備份檔留底。
       </div>
       <div class="form-group">
         <label class="form-label">App 內置 4 位數字密碼（防止他人誤開）</label>
@@ -1386,6 +1366,33 @@
       '賽馬會屯門蝴蝶灣體育館'
     ];
 
+    /* Generate Clean Native-Style App Icon */
+    function generateNativeAppIcon() {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 180;
+        c.height = 180;
+        const ctx = c.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, 180, 180);
+        grad.addColorStop(0, '#1e3a8a');
+        grad.addColorStop(1, '#2563eb');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 180, 180);
+
+        ctx.fillStyle = '#facc15';
+        ctx.font = 'bold 54px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('JTI', 90, 82);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, "PingFang HK", sans-serif';
+        ctx.fillText('點名通', 90, 128);
+
+        const link = document.getElementById('appleTouchIconLink');
+        if (link) link.href = c.toDataURL('image/png');
+      } catch (e) {}
+    }
+
     function getDefaultMonth() {
       const now = new Date();
       const y = now.getFullYear();
@@ -1416,7 +1423,7 @@
     function createEmptyState() {
       return {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '4.5-studio-quick',
+        version: '4.6-standalone-clean',
         settings: {
           orgName: 'JTI',
           regionLabel: '屯門/天水圍',
@@ -1490,7 +1497,7 @@
     function saveState() {
       const toSave = {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '4.5-studio-quick',
+        version: '4.6-standalone-clean',
         settings: state.settings,
         studioPresets: state.studioPresets,
         students: state.students,
@@ -1511,20 +1518,6 @@
       el.classList.add('show');
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => el.classList.remove('show'), duration);
-    }
-
-    /* Check if running inside Standalone Home Screen PWA */
-    function checkStandalonePwaNotice() {
-      const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-      const dismissed = sessionStorage.getItem('JTI_PWA_BANNER_DISMISSED') === '1';
-      if (isStandalone && !dismissed) {
-        document.getElementById('pwaStorageNotice').classList.remove('hidden');
-      }
-    }
-
-    function dismissPwaNotice() {
-      sessionStorage.setItem('JTI_PWA_BANNER_DISMISSED', '1');
-      document.getElementById('pwaStorageNotice').classList.add('hidden');
     }
 
     /* Time Helpers & Auto-Merge Same-Day Consecutive Venue Sessions */
@@ -1662,7 +1655,7 @@
       showToast(diff > 0 ? `✅ 已自動合併 ${diff} 組連續時段！` : '本週已無相連時段可合併');
     }
 
-    /* Check URL parameter for iOS Shortcuts Calendar Import (?cal=...) */
+    /* Check URL parameter if launched via URL */
     function checkUrlCalendarImport() {
       try {
         const params = new URLSearchParams(window.location.search);
@@ -1670,7 +1663,7 @@
         if (calText && calText.trim()) {
           const affected = importScheduleFromFreeText(calText);
           if (affected > 0) {
-            showToast(`✅ 已從 iPhone 日曆匯入並合併為 ${affected} 堂練習！`, 3600);
+            showToast(`✅ 已從日曆匯入並合併為 ${affected} 堂練習！`, 3600);
           } else {
             showToast('✅ 日曆場地已是最新狀態（無重複匯入）', 3000);
           }
@@ -1797,7 +1790,7 @@
         .sort((a, b) => a.date.localeCompare(b.date) || (a.startTime || '').localeCompare(b.startTime || ''));
     }
 
-    /* Studio Presets (One-Tap Non-Booked Studio Sessions) */
+    /* Studio Presets */
     function renderStudioPresetButtons() {
       const wrap = document.getElementById('studioPresetButtons');
       if (!wrap) return;
@@ -2304,7 +2297,7 @@
 
       const listEl = document.getElementById('weekSessionsList');
       if (weekSessions.length === 0) {
-        listEl.innerHTML = `<div class="empty-state" style="padding:14px 8px;">本週暫無已登記嘅練習場地，可按上方紫色按鈕一鍵加入 Studio，或手動新增／匯入 book 場。</div>`;
+        listEl.innerHTML = `<div class="empty-state" style="padding:14px 8px;">本週暫無已登記嘅練習場地，可按上方紫色按鈕一鍵加入 Studio，或匯入日曆／訂場文字。</div>`;
       } else {
         listEl.innerHTML = weekSessions.map(ses => {
           const dt = parseISODate(ses.date);
@@ -2320,7 +2313,7 @@
                   ${ses.note ? `<div style="font-size:12px; color:#b45309; margin-top:3px;">💬 ${ses.note}</div>` : ''}
                 </div>
                 <div style="display:flex; gap:5px; flex-shrink:0;">
-                  <button class="btn btn-outline btn-xs" onclick="syncSingleSessionToCalendar('${ses.id}')" title="加入 iPhone 日曆">📅</button>
+                  <button class="btn btn-outline btn-xs" onclick="syncSingleSessionToCalendar('${ses.id}')" title="匯出至 iPhone 日曆">📤</button>
                   <button class="btn btn-outline btn-xs" onclick="openEditSessionModal('${ses.id}')">✏️</button>
                   <button class="btn btn-danger-outline btn-xs" onclick="deleteSession('${ses.id}')">✕</button>
                 </div>
@@ -2619,8 +2612,34 @@
     }
 
     /* =====================================================================
-       IPHONE CALENDAR (.ICS) EXPORT & SMART TEXT / ICS IMPORT
+       CLIPBOARD ONE-TAP IMPORT & SMART MULTI-LINE CALENDAR / SMARTPLAY PARSER
        ===================================================================== */
+    async function oneTapClipboardImport() {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const clipText = await navigator.clipboard.readText();
+          if (clipText && clipText.trim()) {
+            const affected = importScheduleFromFreeText(clipText);
+            if (affected > 0) {
+              showToast(`✅ 已從剪貼簿匯入並合併為 ${affected} 堂練習！`, 3400);
+            } else {
+              showToast('剪貼簿內未發現新場地，或該時段已存在於課表中', 3200);
+            }
+            return;
+          }
+        }
+      } catch (e) {}
+
+      // Fallback: open manual paste box and focus so user taps Paste
+      const panel = document.getElementById('calendarImportPanel');
+      const btn = document.getElementById('toggleCalImportBtn');
+      panel.classList.remove('hidden');
+      btn.textContent = '收起';
+      const ta = document.getElementById('smartImportTextarea');
+      ta.focus();
+      showToast('請在下方輸入框點一下並按「貼上」', 3000);
+    }
+
     function formatIcsDateTime(dateStr, timeStr) {
       const dClean = dateStr.replace(/-/g, '');
       const tClean = (timeStr || '18:00').replace(/:/g, '').padEnd(6, '0').slice(0, 6);
@@ -2681,7 +2700,7 @@
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1500);
-      showToast('📅 已生成日曆檔，請按「加入」寫入 iPhone 日曆！', 3400);
+      showToast('📤 已生成日曆檔，請按「加入」寫入 iPhone 日曆！', 3400);
     }
 
     function syncWeekToIphoneCalendar() {
@@ -2700,7 +2719,80 @@
       const panel = document.getElementById('calendarImportPanel');
       const btn = document.getElementById('toggleCalImportBtn');
       const isHidden = panel.classList.toggle('hidden');
-      btn.textContent = isHidden ? '展開匯入' : '收起';
+      btn.textContent = isHidden ? '手動貼上' : '收起';
+    }
+
+    function extractDateFromText(line, curYear) {
+      const mIso = line.match(/(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})/);
+      if (mIso) {
+        return `${mIso[1]}-${String(mIso[2]).padStart(2, '0')}-${String(mIso[3]).padStart(2, '0')}`;
+      }
+      const mDm = line.match(/(\d{1,2})\/(\d{1,2})/);
+      if (mDm) {
+        const dNum = Number(mDm[1]);
+        const mNum = Number(mDm[2]);
+        if (mNum >= 1 && mNum <= 12 && dNum >= 1 && dNum <= 31) {
+          return `${curYear}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
+        }
+      }
+      const mCnMonthDay = line.match(/(\d{1,2})月(\d{1,2})日/);
+      if (mCnMonthDay) {
+        const mNum = Number(mCnMonthDay[1]);
+        const dNum = Number(mCnMonthDay[2]);
+        if (mNum >= 1 && mNum <= 12 && dNum >= 1 && dNum <= 31) {
+          return `${curYear}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
+        }
+      }
+      return '';
+    }
+
+    function extractTimeRangeFromText(line) {
+      const m24 = line.match(/(\d{1,2}:\d{2})\s*[-–~至到]\s*(\d{1,2}:\d{2})/);
+      if (m24) {
+        return { startTime: m24[1].padStart(5, '0'), endTime: m24[2].padStart(5, '0') };
+      }
+      const mZh = line.match(/(上午|早上|中午|下午|晚上)(\d{1,2})(?::(\d{2}))?\s*[-–~至到]\s*(上午|早上|中午|下午|晚上)?(\d{1,2})(?::(\d{2}))?/);
+      if (mZh) {
+        const p1 = mZh[1];
+        let h1 = Number(mZh[2]);
+        const min1 = mZh[3] || '00';
+        const p2 = mZh[4] || p1;
+        let h2 = Number(mZh[5]);
+        const min2 = mZh[6] || '00';
+        if ((p1 === '下午' || p1 === '晚上') && h1 < 12) h1 += 12;
+        if (p1 === '中午' && h1 < 11) h1 += 12;
+        if ((p2 === '下午' || p2 === '晚上') && h2 < 12) h2 += 12;
+        if (p2 === '中午' && h2 < 11) h2 += 12;
+        return {
+          startTime: `${String(h1).padStart(2, '0')}:${min1}`,
+          endTime: `${String(h2).padStart(2, '0')}:${min2}`
+        };
+      }
+      const m12 = line.match(/(\d{1,2})(?::(\d{2}))?\s*[-–~至到]\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
+      if (m12) {
+        let h1 = Number(m12[1]);
+        const min1 = m12[2] || '00';
+        let h2 = Number(m12[3]);
+        const min2 = m12[4] || '00';
+        const per = m12[5].toLowerCase();
+        if (per === 'pm') {
+          if (h2 < 12) h2 += 12;
+          if (h1 < 12 && h1 <= h2 - 12) h1 += 12;
+        }
+        return {
+          startTime: `${String(h1).padStart(2, '0')}:${min1}`,
+          endTime: `${String(h2).padStart(2, '0')}:${min2}`
+        };
+      }
+      return { startTime: '', endTime: '' };
+    }
+
+    function extractVenueFromText(line, sortedVenues) {
+      for (const pv of sortedVenues) {
+        if (line.includes(pv)) return pv;
+      }
+      if (line.includes('屏山體育館')) return '屏山體育館';
+      return '';
     }
 
     function importScheduleFromFreeText(rawText) {
@@ -2710,90 +2802,69 @@
       const touchedIds = new Set();
       let hasChanges = false;
 
-      lines.forEach((line, idx) => {
-        let dateStr = '';
-        let mIso = line.match(/(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})/);
-        if (mIso) {
-          dateStr = `${mIso[1]}-${String(mIso[2]).padStart(2, '0')}-${String(mIso[3]).padStart(2, '0')}`;
-        } else {
-          let mDm = line.match(/(\d{1,2})\/(\d{1,2})/);
-          if (mDm) {
-            const dNum = Number(mDm[1]);
-            const mNum = Number(mDm[2]);
-            if (mNum >= 1 && mNum <= 12 && dNum >= 1 && dNum <= 31) {
-              dateStr = `${curYear}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
-            }
+      // Support both single-line entries AND multi-line SmartPLAY confirmation blocks
+      let contextDate = '';
+      let contextVenue = '';
+      let parsedEntries = [];
+
+      lines.forEach(line => {
+        const dFound = extractDateFromText(line, curYear);
+        const vFound = extractVenueFromText(line, sortedVenues);
+        const tFound = extractTimeRangeFromText(line);
+
+        if (dFound) contextDate = dFound;
+        if (vFound) contextVenue = vFound;
+
+        if (dFound && tFound.startTime) {
+          let finalVenue = vFound || contextVenue;
+          if (!finalVenue) {
+            const cleaned = line
+              .replace(/(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?/g, '')
+              .replace(/\d{1,2}\/\d{1,2}/g, '')
+              .replace(/\d{1,2}月\d{1,2}日/g, '')
+              .replace(/[（(][一二三四五六日][）)]/g, '')
+              .replace(/(\d{1,2}:\d{2})\s*[-–~至到]\s*(\d{1,2}:\d{2})/g, '')
+              .replace(/(上午|早上|中午|下午|晚上)(\d{1,2})(?::(\d{2}))?\s*[-–~至到]\s*(上午|早上|中午|下午|晚上)?(\d{1,2})(?::(\d{2}))?/g, '')
+              .replace(/(\d{1,2})(?::\d{2})?\s*[-–~至到]\s*(\d{1,2})(?::\d{2})?\s*(am|pm)/gi, '')
+              .replace(/[:：]/g, '')
+              .trim();
+            if (cleaned && cleaned.length <= 20) finalVenue = cleaned;
           }
+          parsedEntries.push({
+            date: dFound,
+            startTime: tFound.startTime,
+            endTime: tFound.endTime,
+            venue: finalVenue
+          });
+        } else if (!dFound && tFound.startTime && contextDate) {
+          // Multi-line block where time is on its own line below date/venue
+          parsedEntries.push({
+            date: contextDate,
+            startTime: tFound.startTime,
+            endTime: tFound.endTime,
+            venue: vFound || contextVenue
+          });
+        } else if (dFound && !tFound.startTime && vFound) {
+          parsedEntries.push({
+            date: dFound,
+            startTime: '',
+            endTime: '',
+            venue: vFound
+          });
         }
-        if (!dateStr) return;
+      });
 
-        let startTime = '';
-        let endTime = '';
-        const m24 = line.match(/(\d{1,2}:\d{2})\s*[-–~至到]\s*(\d{1,2}:\d{2})/);
-        const mZh = line.match(/(上午|早上|中午|下午|晚上)(\d{1,2})(?::(\d{2}))?\s*[-–~至到]\s*(上午|早上|中午|下午|晚上)?(\d{1,2})(?::(\d{2}))?/);
-        const m12 = line.match(/(\d{1,2})(?::(\d{2}))?\s*[-–~至到]\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
-
-        if (m24) {
-          startTime = m24[1].padStart(5, '0');
-          endTime = m24[2].padStart(5, '0');
-        } else if (mZh) {
-          const p1 = mZh[1];
-          let h1 = Number(mZh[2]);
-          const min1 = mZh[3] || '00';
-          const p2 = mZh[4] || p1;
-          let h2 = Number(mZh[5]);
-          const min2 = mZh[6] || '00';
-          if ((p1 === '下午' || p1 === '晚上') && h1 < 12) h1 += 12;
-          if (p1 === '中午' && h1 < 11) h1 += 12;
-          if ((p2 === '下午' || p2 === '晚上') && h2 < 12) h2 += 12;
-          if (p2 === '中午' && h2 < 11) h2 += 12;
-          startTime = `${String(h1).padStart(2, '0')}:${min1}`;
-          endTime = `${String(h2).padStart(2, '0')}:${min2}`;
-        } else if (m12) {
-          let h1 = Number(m12[1]);
-          const min1 = m12[2] || '00';
-          let h2 = Number(m12[3]);
-          const min2 = m12[4] || '00';
-          const per = m12[5].toLowerCase();
-          if (per === 'pm') {
-            if (h2 < 12) h2 += 12;
-            if (h1 < 12 && h1 <= h2 - 12) h1 += 12;
-          }
-          startTime = `${String(h1).padStart(2, '0')}:${min1}`;
-          endTime = `${String(h2).padStart(2, '0')}:${min2}`;
-        }
-
-        let venue = '';
-        for (const pv of sortedVenues) {
-          if (line.includes(pv)) {
-            venue = pv;
-            break;
-          }
-        }
-        if (!venue && line.includes('屏山體育館')) venue = '屏山體育館';
-        if (!venue) {
-          const cleaned = line
-            .replace(/(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?/g, '')
-            .replace(/\d{1,2}\/\d{1,2}/g, '')
-            .replace(/[（(][一二三四五六日][）)]/g, '')
-            .replace(/(\d{1,2}:\d{2})\s*[-–~至到]\s*(\d{1,2}:\d{2})/g, '')
-            .replace(/(上午|早上|中午|下午|晚上)(\d{1,2})(?::(\d{2}))?\s*[-–~至到]\s*(上午|早上|中午|下午|晚上)?(\d{1,2})(?::(\d{2}))?/g, '')
-            .replace(/(\d{1,2})(?::\d{2})?\s*[-–~至到]\s*(\d{1,2})(?::\d{2})?\s*(am|pm)/gi, '')
-            .replace(/[:：]/g, '')
-            .trim();
-          if (cleaned) venue = cleaned;
-        }
-
+      parsedEntries.forEach((entry, idx) => {
         const res = upsertAndMergeSession({
-          date: dateStr,
-          startTime,
-          endTime,
-          venue,
+          date: entry.date,
+          startTime: entry.startTime,
+          endTime: entry.endTime,
+          venue: entry.venue,
           note: ''
         }, idx);
 
-        state.selectedWeekStart = getMondayOfDate(parseISODate(dateStr));
-        state.currentMonth = dateStr.slice(0, 7);
+        state.selectedWeekStart = getMondayOfDate(parseISODate(entry.date));
+        state.currentMonth = entry.date.slice(0, 7);
         if (res.status === 'added' || res.status === 'merged') {
           touchedIds.add(res.session.id);
           hasChanges = true;
@@ -3564,7 +3635,7 @@
     function exportBackupJson() {
       const payload = {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '4.5-studio-quick',
+        version: '4.6-standalone-clean',
         exportedAt: new Date().toISOString(),
         settings: state.settings,
         studioPresets: state.studioPresets,
@@ -3659,8 +3730,8 @@
     }
 
     // Initialize
+    generateNativeAppIcon();
     initLockCheck();
-    checkStandalonePwaNotice();
     const importedFromUrl = checkUrlCalendarImport();
     renderAll();
     if (importedFromUrl) {
