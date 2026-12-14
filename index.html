@@ -213,6 +213,65 @@
       width: 100%;
     }
 
+    /* Variable Chip Buttons */
+    .var-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 6px;
+    }
+
+    .var-chip {
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: #1e40af;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .var-chip:active {
+      background: #dbeafe;
+    }
+
+    .template-preview-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 9px;
+      padding: 8px 10px;
+      margin-top: 6px;
+      font-size: 12px;
+      color: #14532d;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+
+    /* Two-Step Send Box */
+    .step-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin-bottom: 10px;
+      text-align: left;
+      background: #f8fafc;
+    }
+
+    .step-card.highlight {
+      border: 1.5px solid #22c55e;
+      background: #f0fdf4;
+    }
+
+    .step-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+    }
+
     /* Session Pills */
     .session-scroll {
       display: flex;
@@ -691,7 +750,7 @@
     <div class="header-top">
       <div>
         <div class="app-title" id="headerOrgTitle">🏅 JTI 教練點名通</div>
-        <div class="app-subtitle" id="headerSubTitle">屯元天區・純本機離線記帳與收費</div>
+        <div class="app-subtitle" id="headerSubTitle">屯門/天水圍區・純本機離線記帳與收費</div>
       </div>
       <div style="display:flex; align-items:center; gap:6px;">
         <button id="headerLockBtn" class="btn btn-sm hidden" style="background:rgba(255,255,255,0.18); color:#fff; border:1px solid rgba(255,255,255,0.3);" onclick="lockAppNow()">🔒 鎖定</button>
@@ -759,7 +818,7 @@
         </label>
       </div>
       <div style="font-size:12px; color:var(--text-muted); padding: 0 2px 8px; line-height:1.45;">
-        💡 撳「💬 WhatsApp 帳單」會自動複製收據圖並開啟 WhatsApp，入到對話框點一下「貼上」即可連圖發出。
+        💡 撳「💬 WhatsApp 帳單」會<b>先複製收據圖並開空白對話框</b>，貼上圖片發送後，切返嚟撳一下即可發送文字（令文字排喺對話框最底）。
       </div>
       <div id="billingList"></div>
     </div>
@@ -787,17 +846,17 @@
       </div>
     </div>
 
-    <!-- Payment Info Settings -->
+    <!-- Payment & WhatsApp Template Settings -->
     <div class="card">
-      <div class="card-title">💳 收款資料設定（自動填入帳單與收據圖）</div>
+      <div class="card-title">💳 收款與 WhatsApp 帳單設定</div>
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">機構名稱</label>
-          <input type="text" id="setOrgName" class="form-input" />
+          <input type="text" id="setOrgName" class="form-input" oninput="updateWaTemplatePreview()" />
         </div>
         <div class="form-group">
           <label class="form-label">分區標籤</label>
-          <input type="text" id="setRegionLabel" class="form-input" />
+          <input type="text" id="setRegionLabel" class="form-input" oninput="updateWaTemplatePreview()" />
         </div>
       </div>
       <div class="form-group">
@@ -812,7 +871,26 @@
         <label class="form-label">PayMe 收款連結（僅顯示於收據圖，免在 WhatsApp 彈出紅框圖示）</label>
         <input type="text" id="setPaymeUrl" class="form-input" />
       </div>
-      <button class="btn btn-primary btn-block" onclick="savePaymentSettings()">儲存收款與機構設定</button>
+
+      <div class="form-group" style="border-top: 1px solid var(--border); padding-top: 11px; margin-top: 4px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+          <label class="form-label" style="margin:0;">💬 WhatsApp 帳單訊息模板（可隨時改字）</label>
+          <button type="button" class="btn btn-outline btn-sm" style="padding:3px 8px; font-size:11px;" onclick="resetWaTemplate()">重設預設</button>
+        </div>
+        <div class="var-chips">
+          <button type="button" class="var-chip" onclick="insertTemplateVar('{機構}')">+ {機構}</button>
+          <button type="button" class="var-chip" onclick="insertTemplateVar('{月份}')">+ {月份}</button>
+          <button type="button" class="var-chip" onclick="insertTemplateVar('{分區}')">+ {分區}</button>
+          <button type="button" class="var-chip" onclick="insertTemplateVar('{總額}')">+ {總額}</button>
+          <button type="button" class="var-chip" onclick="insertTemplateVar('{學生}')">+ {學生}</button>
+          <button type="button" class="var-chip" onclick="insertTemplateVar('{堂數}')">+ {堂數}</button>
+        </div>
+        <textarea id="setWaTemplate" class="form-input" rows="4" style="line-height:1.5; resize:vertical;" oninput="updateWaTemplatePreview()"></textarea>
+        <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">實際發送預覽（例：陳大文・4堂・$600）：</div>
+        <div id="waTemplatePreview" class="template-preview-box"></div>
+      </div>
+
+      <button class="btn btn-primary btn-block" onclick="savePaymentSettings()">儲存收款與訊息設定</button>
     </div>
 
     <!-- Student Management -->
@@ -962,6 +1040,37 @@
     </div>
   </div>
 
+  <!-- Modal: Two-Step WhatsApp Send (Image First, Text Last) -->
+  <div id="waTwoStepModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="modal-title" id="waStepModalTitle">📤 先發收據圖、後發文字</div>
+        <button class="close-btn" onclick="closeModal('waTwoStepModal')">✕</button>
+      </div>
+
+      <div class="step-card">
+        <span class="step-badge" style="background:#dbeafe; color:#1e40af;">第 1 步：先發收據圖</span>
+        <div id="waStep1Status" style="font-size:12px; color:#334155; line-height:1.45; margin-bottom:8px;">
+          ✅ 收據圖已複製！入到 WhatsApp 空白輸入欄撳<b>「貼上」→「發送」</b>，圖片就會排喺上面。
+        </div>
+        <button type="button" class="btn btn-outline btn-sm btn-block" onclick="reopenWhatsAppForImage()">
+          1️⃣ 打開 WhatsApp 空白對話（貼上圖片）
+        </button>
+      </div>
+
+      <div class="step-card highlight">
+        <span class="step-badge" style="background:#dcfce7; color:#15803d;">第 2 步：發完圖片後，撳下面發送文字（放最底）</span>
+        <div id="waStep2Preview" class="template-preview-box" style="margin-top:2px; margin-bottom:9px; background:#fff;"></div>
+        <button type="button" class="btn btn-whatsapp btn-block" style="padding:11px 14px; font-size:14px;" onclick="sendWhatsAppTextStep2()">
+          2️⃣ 發送帳單文字（排在對話最底）
+        </button>
+        <button type="button" class="btn btn-outline btn-sm btn-block" style="margin-top:6px;" onclick="copyWhatsAppTextOnly()">
+          📋 僅複製帳單文字
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Receipt Image Preview -->
   <div id="receiptModal" class="modal-backdrop">
     <div class="modal-box" style="text-align:center;">
@@ -983,6 +1092,7 @@
   <script>
     const STORAGE_KEY = 'JTI_COACH_OFFLINE_V3_DATA';
     const WEEKDAYS_ZH = ['日', '一', '二', '三', '四', '五', '六'];
+    const DEFAULT_WA_TEMPLATE = '👆🏻{機構} {月份}月{分區}區學費✨\n總數${總額}\n如有錯漏請通知我🫡';
     const PRESET_VENUES = [
       '',
       'Studio',
@@ -997,6 +1107,12 @@
       '賽馬會屯門蝴蝶灣體育館'
     ];
 
+    let activeWaSendState = {
+      waPhone: '',
+      messageText: '',
+      displayName: ''
+    };
+
     function getDefaultMonth() {
       const now = new Date();
       const y = now.getFullYear();
@@ -1007,13 +1123,14 @@
     function createEmptyState() {
       return {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '3.8-pwa-shell',
+        version: '4.1-pwa-shell',
         settings: {
           orgName: 'JTI',
-          regionLabel: '屯元天',
+          regionLabel: '屯門/天水圍',
           fpsPhone: '94400553',
           bankInfo: '恆生銀行HSB 357 897545 882',
           paymeUrl: 'https://payme.hsbc/87947799619b4268b611a138e2807f7a',
+          waMessageTemplate: DEFAULT_WA_TEMPLATE,
           mergeSiblings: true,
           pinCode: ''
         },
@@ -1034,10 +1151,17 @@
         if (!raw) return createEmptyState();
         const parsed = JSON.parse(raw);
         const base = createEmptyState();
+        const mergedSettings = { ...base.settings, ...(parsed.settings || {}) };
+        if (!mergedSettings.regionLabel || mergedSettings.regionLabel === '屯元天') {
+          mergedSettings.regionLabel = '屯門/天水圍';
+        }
+        if (typeof mergedSettings.waMessageTemplate !== 'string' || !mergedSettings.waMessageTemplate.trim()) {
+          mergedSettings.waMessageTemplate = DEFAULT_WA_TEMPLATE;
+        }
         return {
           ...base,
           ...parsed,
-          settings: { ...base.settings, ...(parsed.settings || {}) },
+          settings: mergedSettings,
           students: Array.isArray(parsed.students) ? parsed.students : [],
           sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
           paidStatus: parsed.paidStatus || {},
@@ -1051,7 +1175,7 @@
     function saveState() {
       const toSave = {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '3.8-pwa-shell',
+        version: '4.1-pwa-shell',
         settings: state.settings,
         students: state.students,
         sessions: state.sessions,
@@ -1635,7 +1759,7 @@
       `;
     }
 
-    /* Receipt Canvas Builder (Shared between Preview & Plan A WhatsApp Copy) */
+    /* Receipt Canvas Builder */
     function wrapDateTokens(ctx, text, maxWidth) {
       const paragraphs = text.split('\n');
       const allLines = [];
@@ -1803,44 +1927,44 @@
       return digits;
     }
 
-    /* Friendly Natural WhatsApp Message (No Stiff Tone, No PayMe Link Banner) */
+    function renderWhatsAppMessageFromTemplate(templateStr, vars) {
+      const tpl = (templateStr && templateStr.trim()) ? templateStr : DEFAULT_WA_TEMPLATE;
+      return tpl
+        .replace(/\{機構\}/g, vars.orgName)
+        .replace(/\{月份\}/g, String(vars.monthNum))
+        .replace(/\{分區\}/g, vars.areaText)
+        .replace(/\{總額\}/g, vars.totalFeeStr)
+        .replace(/\{學生\}/g, vars.studentName)
+        .replace(/\{堂數\}/g, String(vars.sessionCount));
+    }
+
+    /* Two-Step WhatsApp Bill: Image FIRST, Text SECOND (at bottom of chat) */
     async function shareWhatsAppBill(encodedKey) {
       const key = decodeURIComponent(encodedKey);
       const bills = computeMonthlyBills();
       const bill = bills.find(b => b.key === key);
       if (!bill) return;
 
-      const monthTitle = formatMonthTitle(state.currentMonth);
-      const lines = [
-        `【${state.settings.orgName} ${monthTitle}學費】`
-      ];
+      const monthNum = parseInt(state.currentMonth.split('-')[1], 10);
+      const areaText = (!state.settings.regionLabel || state.settings.regionLabel === '屯元天')
+        ? '屯門/天水圍'
+        : state.settings.regionLabel;
 
-      if (bill.members.length === 1) {
-        const m = bill.members[0];
-        lines.push(`學生：${m.stu.name}（共${m.count}堂）`);
-        if (m.count > 0) {
-          lines.push(`上課日期：${m.receiptDates.join('、')}`);
-        } else {
-          lines.push(`上課日期：今個月未有上堂紀錄`);
-        }
-        lines.push(`學費：$${bill.totalFee.toLocaleString()}`);
-      } else {
-        lines.push(`學生：${bill.displayName}（共${bill.totalCount}堂）`);
-        bill.members.forEach(m => {
-          if (m.count > 0) {
-            lines.push(`• ${m.stu.name}（${m.count}堂）：${m.receiptDates.join('、')}（$${m.fee}）`);
-          } else {
-            lines.push(`• ${m.stu.name}：今個月未有上堂紀錄`);
-          }
-        });
-        lines.push(`合共：$${bill.totalFee.toLocaleString()}`);
-      }
+      const messageText = renderWhatsAppMessageFromTemplate(state.settings.waMessageTemplate, {
+        orgName: state.settings.orgName || 'JTI',
+        monthNum,
+        areaText,
+        totalFeeStr: bill.totalFee.toLocaleString(),
+        studentName: bill.displayName,
+        sessionCount: bill.totalCount
+      });
 
-      lines.push(``);
-      if (state.settings.fpsPhone) lines.push(`FPS：${state.settings.fpsPhone}`);
-      if (state.settings.bankInfo) lines.push(`${state.settings.bankInfo}`);
-      lines.push(`入數後請截圖覆返我，唔該晒🙏`);
-      lines.push(`如有錯漏請通知我🫡`);
+      const waPhone = normalizeHkWhatsAppPhone(bill.parentPhone);
+      activeWaSendState = {
+        waPhone,
+        messageText,
+        displayName: bill.displayName
+      };
 
       let copiedImage = false;
       try {
@@ -1861,21 +1985,60 @@
         copiedImage = false;
       }
 
+      document.getElementById('waStepModalTitle').textContent = `📤 發送帳單：${bill.displayName}`;
+      document.getElementById('waStep2Preview').textContent = messageText;
+      document.getElementById('waStep1Status').innerHTML = copiedImage
+        ? `✅ 收據圖已複製！入到 WhatsApp <b>空白輸入欄</b> 撳<b>「貼上」→「發送」</b>，圖片就會排喺上面。`
+        : `⚠️ 裝置未支援自動複製圖片，請先按「🖼️ 收據圖」儲存圖片再發送。`;
+      document.getElementById('waTwoStepModal').classList.add('open');
+
       if (copiedImage) {
-        showToast('✅ 已複製收據圖！入 WhatsApp 點「貼上」即可發出圖片', 3600);
-      } else {
-        showToast('正在開啟 WhatsApp（可按「🖼️ 收據圖」複製圖片）', 3000);
+        showToast('✅ 已複製收據圖！先喺 WhatsApp 貼上圖片發送', 3600);
+        const waEmptyChatUrl = waPhone
+          ? `https://api.whatsapp.com/send?phone=${waPhone}`
+          : `https://api.whatsapp.com/send`;
+        setTimeout(() => {
+          window.location.href = waEmptyChatUrl;
+        }, 280);
       }
+    }
 
-      const text = encodeURIComponent(lines.join('\n'));
-      const waPhone = normalizeHkWhatsAppPhone(bill.parentPhone);
-      const waUrl = waPhone
-        ? `https://api.whatsapp.com/send?phone=${waPhone}&text=${text}`
-        : `https://api.whatsapp.com/send?text=${text}`;
+    function reopenWhatsAppForImage() {
+      const waEmptyChatUrl = activeWaSendState.waPhone
+        ? `https://api.whatsapp.com/send?phone=${activeWaSendState.waPhone}`
+        : `https://api.whatsapp.com/send`;
+      window.location.href = waEmptyChatUrl;
+    }
 
-      setTimeout(() => {
-        window.location.href = waUrl;
-      }, 280);
+    async function sendWhatsAppTextStep2() {
+      const msg = activeWaSendState.messageText || '';
+      if (!msg) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(msg);
+        }
+      } catch (e) {}
+
+      const encodedText = encodeURIComponent(msg);
+      const waTextUrl = activeWaSendState.waPhone
+        ? `https://api.whatsapp.com/send?phone=${activeWaSendState.waPhone}&text=${encodedText}`
+        : `https://api.whatsapp.com/send?text=${encodedText}`;
+
+      closeModal('waTwoStepModal');
+      window.location.href = waTextUrl;
+    }
+
+    async function copyWhatsAppTextOnly() {
+      const msg = activeWaSendState.messageText || '';
+      if (!msg) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(msg);
+          showToast('✅ 已複製帳單文字，可切返 WhatsApp 貼上');
+          return;
+        }
+      } catch (e) {}
+      showToast('請長按上方文字框手動複製');
     }
 
     function generateReceiptImage(encodedKey) {
@@ -1893,6 +2056,46 @@
       document.getElementById('receiptModal').classList.add('open');
     }
 
+    /* Template Helper Functions in Settings */
+    function insertTemplateVar(token) {
+      const textarea = document.getElementById('setWaTemplate');
+      if (!textarea) return;
+      const start = textarea.selectionStart ?? textarea.value.length;
+      const end = textarea.selectionEnd ?? textarea.value.length;
+      const before = textarea.value.slice(0, start);
+      const after = textarea.value.slice(end);
+      textarea.value = before + token + after;
+      textarea.focus();
+      const newPos = start + token.length;
+      textarea.setSelectionRange(newPos, newPos);
+      updateWaTemplatePreview();
+    }
+
+    function resetWaTemplate() {
+      const textarea = document.getElementById('setWaTemplate');
+      if (!textarea) return;
+      textarea.value = DEFAULT_WA_TEMPLATE;
+      updateWaTemplatePreview();
+      showToast('已重設為預設訊息模板（記得按儲存）');
+    }
+
+    function updateWaTemplatePreview() {
+      const previewEl = document.getElementById('waTemplatePreview');
+      const textarea = document.getElementById('setWaTemplate');
+      if (!previewEl || !textarea) return;
+      const orgName = (document.getElementById('setOrgName')?.value || '').trim() || 'JTI';
+      const areaText = (document.getElementById('setRegionLabel')?.value || '').trim() || '屯門/天水圍';
+      const monthNum = parseInt(state.currentMonth.split('-')[1], 10);
+      previewEl.textContent = renderWhatsAppMessageFromTemplate(textarea.value, {
+        orgName,
+        monthNum,
+        areaText,
+        totalFeeStr: '600',
+        studentName: '陳大文',
+        sessionCount: 4
+      });
+    }
+
     /* Render Tab 3: Settings & Students */
     function renderSettings() {
       document.getElementById('pinSettingInput').value = state.settings.pinCode || '';
@@ -1901,6 +2104,8 @@
       document.getElementById('setFpsPhone').value = state.settings.fpsPhone || '';
       document.getElementById('setBankInfo').value = state.settings.bankInfo || '';
       document.getElementById('setPaymeUrl').value = state.settings.paymeUrl || '';
+      document.getElementById('setWaTemplate').value = state.settings.waMessageTemplate || DEFAULT_WA_TEMPLATE;
+      updateWaTemplatePreview();
 
       document.getElementById('studentCountSpan').textContent = state.students.length;
       const listEl = document.getElementById('studentManageList');
@@ -1939,13 +2144,16 @@
 
     function savePaymentSettings() {
       state.settings.orgName = document.getElementById('setOrgName').value.trim() || 'JTI';
-      state.settings.regionLabel = document.getElementById('setRegionLabel').value.trim() || '屯元天';
+      state.settings.regionLabel = document.getElementById('setRegionLabel').value.trim() || '屯門/天水圍';
       state.settings.fpsPhone = document.getElementById('setFpsPhone').value.trim();
       state.settings.bankInfo = document.getElementById('setBankInfo').value.trim();
       state.settings.paymeUrl = document.getElementById('setPaymeUrl').value.trim();
+      const rawTpl = document.getElementById('setWaTemplate').value;
+      state.settings.waMessageTemplate = rawTpl.trim() ? rawTpl : DEFAULT_WA_TEMPLATE;
       saveState();
       updateHeaderText();
-      showToast('已儲存收款與機構設定');
+      updateWaTemplatePreview();
+      showToast('已儲存收款與訊息設定');
     }
 
     function openStudentModal(stuId = null) {
@@ -2023,7 +2231,7 @@
     function exportBackupJson() {
       const payload = {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '3.8-pwa-shell',
+        version: '4.1-pwa-shell',
         exportedAt: new Date().toISOString(),
         settings: state.settings,
         students: state.students,
@@ -2058,6 +2266,9 @@
             throw new Error('格式不符');
           }
           state.settings = { ...state.settings, ...(data.settings || {}) };
+          if (typeof state.settings.waMessageTemplate !== 'string' || !state.settings.waMessageTemplate.trim()) {
+            state.settings.waMessageTemplate = DEFAULT_WA_TEMPLATE;
+          }
           state.students = data.students;
           state.sessions = data.sessions.map(s => ({
             ...s,
