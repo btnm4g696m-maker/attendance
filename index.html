@@ -155,6 +155,7 @@
       justify-content: space-between;
       align-items: center;
       color: var(--text);
+      gap: 6px;
     }
 
     /* Buttons */
@@ -191,6 +192,11 @@
       color: #fff;
     }
 
+    .btn-calendar {
+      background: #0284c7;
+      color: #fff;
+    }
+
     .btn-outline {
       background: #fff;
       color: var(--primary);
@@ -207,6 +213,12 @@
       padding: 6px 10px;
       font-size: 12px;
       border-radius: 8px;
+    }
+
+    .btn-xs {
+      padding: 4px 8px;
+      font-size: 11px;
+      border-radius: 7px;
     }
 
     .btn-block {
@@ -240,12 +252,80 @@
       background: #f0fdf4;
       border: 1px solid #bbf7d0;
       border-radius: 9px;
-      padding: 8px 10px;
+      padding: 9px 11px;
       margin-top: 6px;
-      font-size: 12px;
+      font-size: 12.5px;
       color: #14532d;
       white-space: pre-wrap;
-      line-height: 1.5;
+      line-height: 1.55;
+    }
+
+    /* Day Selector Chips (Mon-Sun) */
+    .weekday-picker {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .wd-chip {
+      min-width: 36px;
+      height: 34px;
+      padding: 0 9px;
+      border-radius: 9px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .wd-chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .wd-chip-sm {
+      min-width: 28px;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .wd-chip-sm.active {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+      color: #fff;
+    }
+
+    .week-day-pill {
+      padding: 7px 11px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .week-day-pill.active {
+      background: #eff6ff;
+      border-color: #2563eb;
+      color: #1e3a8a;
     }
 
     /* Session Pills */
@@ -412,7 +492,7 @@
       margin-top: 2px;
     }
 
-    /* Billing Card */
+    /* Billing & Notifier Card */
     .bill-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -532,7 +612,7 @@
       gap: 8px;
     }
 
-    /* Bottom Navigation */
+    /* Bottom Navigation (4 tabs) */
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -542,7 +622,7 @@
       backdrop-filter: blur(10px);
       border-top: 1px solid var(--border);
       display: flex;
-      padding: 6px 8px calc(env(safe-area-inset-bottom, 8px) + 6px);
+      padding: 6px 4px calc(env(safe-area-inset-bottom, 8px) + 6px);
       z-index: 40;
     }
 
@@ -566,7 +646,7 @@
     }
 
     .nav-icon {
-      font-size: 19px;
+      font-size: 18px;
     }
 
     /* Modals */
@@ -589,8 +669,8 @@
       background: #fff;
       border-radius: 16px;
       width: 100%;
-      max-width: 440px;
-      max-height: 88vh;
+      max-width: 450px;
+      max-height: 90vh;
       overflow-y: auto;
       padding: 16px;
       box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
@@ -681,7 +761,7 @@
 
     .empty-state {
       text-align: center;
-      padding: 28px 16px;
+      padding: 24px 14px;
       color: var(--text-muted);
       font-size: 13px;
       line-height: 1.6;
@@ -703,6 +783,24 @@
       font-weight: 700;
       padding: 2px 7px;
       border-radius: 6px;
+    }
+
+    .schedule-session-item {
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 11px;
+      margin-bottom: 8px;
+      background: #f8fafc;
+    }
+
+    .info-callout {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12px;
+      color: #1e3a8a;
+      line-height: 1.5;
     }
   </style>
 </head>
@@ -760,7 +858,84 @@
     </div>
   </main>
 
-  <!-- TAB 2: BILLING & MATRIX -->
+  <!-- TAB 2: WEEKLY SCHEDULE, IPHONE CALENDAR & SMART PARENT NOTIFIER -->
+  <main id="tab-schedule" class="container hidden">
+    <!-- Week Selector & Calendar Sync Card -->
+    <div class="card">
+      <div class="card-title" style="flex-wrap:wrap;">
+        <span>🗓️ 本週練習場地與 iPhone 日曆</span>
+        <div style="display:flex; gap:5px;">
+          <button class="btn btn-outline btn-xs" onclick="shiftSelectedWeek(-7)">‹ 上週</button>
+          <button class="btn btn-outline btn-xs" onclick="jumpToCurrentWeek()">本週</button>
+          <button class="btn btn-outline btn-xs" onclick="shiftSelectedWeek(7)">下週 ›</button>
+        </div>
+      </div>
+      <div id="weekRangeLabel" style="font-size:13px; font-weight:700; color:var(--primary); margin-bottom:10px;"></div>
+
+      <div id="weekSessionsList"></div>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-top:8px;">
+        <button class="btn btn-primary btn-sm" onclick="openAddSessionModalForWeek()">＋ 新增本週練習</button>
+        <button class="btn btn-calendar btn-sm" onclick="syncWeekToIphoneCalendar()">📅 同步本週至 iPhone 日曆</button>
+      </div>
+
+      <!-- Optional Week-Wide Note (e.g. substitute coach / special notice) -->
+      <div class="form-group" style="margin-top:11px; margin-bottom:0; border-top:1px solid var(--border); padding-top:10px;">
+        <label class="form-label">📝 本週額外補充說明（選填，會自動附在通知最底）</label>
+        <textarea id="weekGlobalNoteInput" class="form-input" rows="2" style="font-size:13px; resize:vertical;" placeholder="例如：代課安排、特別提醒或休假通知（無則留空）" oninput="saveWeekGlobalNote(this.value)"></textarea>
+      </div>
+    </div>
+
+    <!-- Import from iPhone Calendar / SmartPLAY Text -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom:6px;">
+        <span>📲 從 iPhone 日曆 / SmartPLAY 匯入book場</span>
+        <button class="btn btn-outline btn-xs" onclick="toggleCalendarImportPanel()" id="toggleCalImportBtn">展開匯入</button>
+      </div>
+      <div id="calendarImportPanel" class="hidden">
+        <div class="info-callout" style="margin-bottom:8px;">
+          <b>方法 1（最快捷）：</b>複製 SmartPLAY 確認通知或 iPhone 日曆行程文字貼喺下面，自動識別日期、幾點至幾點同體育館名稱！<br/>
+          <b>方法 2（自動同步）：</b>iPhone <b>「捷徑 (Shortcuts)」</b> 設 1 條指令（尋找日曆行程 → 開啟網址 <code style="background:#dbeafe; padding:1px 4px; border-radius:4px;">?cal=行程內容</code>），即可一鍵將 iPhone 日曆book場自動傳入本 App。
+        </div>
+        <textarea id="smartImportTextarea" class="form-input" rows="3" style="font-size:13px; margin-bottom:8px;" placeholder="貼上訂場文字，例如：&#10;18/12/2026 18:00-20:00 天水圍體育館&#10;20/12/2026 12:00-14:00 兆麟體育館"></textarea>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-primary btn-sm" style="flex:1;" onclick="parseAndImportScheduleText()">⚡ 自動識別並加入課堂</button>
+          <button class="btn btn-outline btn-sm" onclick="triggerIcsFileImport()">📂 匯入 .ics 日曆檔</button>
+          <input type="file" id="importIcsInput" accept=".ics,text/calendar" class="hidden" onchange="handleIcsFileImport(event)" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Custom Multi-Day Picker (Quick Broadcast / Ad-hoc Combination) -->
+    <div class="card">
+      <div class="card-title" style="margin-bottom:6px;">
+        <span>✨ 自選日子快速生成（適合群組 / 臨時組合）</span>
+      </div>
+      <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">
+        點選要通知嘅日子，即時生成「今個星期練習」格式：
+      </div>
+      <div id="customWeekDayPills" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;"></div>
+      <div id="customSchedulePreview" class="template-preview-box" style="margin-bottom:9px;"></div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+        <button class="btn btn-outline" onclick="copyCustomScheduleMessage()">📋 複製此段文字</button>
+        <button class="btn btn-whatsapp" onclick="sendCustomScheduleWhatsApp()">💬 經 WhatsApp 發送</button>
+      </div>
+    </div>
+
+    <!-- Per-Student / Parent Smart Filtered Notifier -->
+    <div class="card" style="background:transparent; box-shadow:none; border:none; padding:0;">
+      <div class="card-title" style="padding: 0 2px; margin-bottom:4px;">
+        <span>👨‍👩‍👧‍👦 家長專屬日數自動分流發送</span>
+        <button class="btn btn-outline btn-xs" onclick="resetWeekNotifiedFlags()">重設已通知標記</button>
+      </div>
+      <div style="font-size:12px; color:var(--text-muted); padding: 0 2px 9px; line-height:1.45;">
+        系統按每位學生設定嘅<b>常規上堂日（五／六／日）</b>自動篩選場地；如本週有調動，可直接撳該學生名下嘅星期按鈕微調後一鍵發送。
+      </div>
+      <div id="parentNotifierList"></div>
+    </div>
+  </main>
+
+  <!-- TAB 3: BILLING & MATRIX -->
   <main id="tab-billing" class="container hidden">
     <div class="stats-grid">
       <div class="stat-box">
@@ -794,13 +969,13 @@
         </label>
       </div>
       <div style="font-size:12px; color:var(--text-muted); padding: 0 2px 8px; line-height:1.45;">
-        💡 撳「💬 WhatsApp 帳單」會<b>自動複製帳單文字</b>並彈出分享選單；揀 <b>WhatsApp → 家長</b> 後，喺底部「新增說明文字」撳貼上即圖文同一格發送。
+        💡 撳「💬 WhatsApp 帳單」會<b>先同步複製帳單文字</b>再彈出分享選單；揀 <b>WhatsApp → 家長</b> 後，喺底部「新增說明文字」撳貼上即圖文同一格發送。
       </div>
       <div id="billingList"></div>
     </div>
   </main>
 
-  <!-- TAB 3: STUDENTS & SETTINGS -->
+  <!-- TAB 4: STUDENTS & SETTINGS -->
   <main id="tab-settings" class="container hidden">
     <!-- Security & Backup -->
     <div class="card">
@@ -850,7 +1025,7 @@
 
       <div class="form-group" style="border-top: 1px solid var(--border); padding-top: 11px; margin-top: 4px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-          <label class="form-label" style="margin:0;">💬 WhatsApp 帳單訊息模板（可隨時改字）</label>
+          <label class="form-label" style="margin:0;">💬 月結 WhatsApp 帳單訊息模板</label>
           <button type="button" class="btn btn-outline btn-sm" style="padding:3px 8px; font-size:11px;" onclick="resetWaTemplate()">重設預設</button>
         </div>
         <div class="var-chips">
@@ -890,9 +1065,13 @@
       <span class="nav-icon">✅</span>
       <span>課堂點名</span>
     </button>
+    <button class="nav-item" id="nav-schedule" onclick="switchTab('schedule')">
+      <span class="nav-icon">🗓️</span>
+      <span>每週通知</span>
+    </button>
     <button class="nav-item" id="nav-billing" onclick="switchTab('billing')">
       <span class="nav-icon">💰</span>
-      <span>月結與出席率</span>
+      <span>月結收費</span>
     </button>
     <button class="nav-item" id="nav-settings" onclick="switchTab('settings')">
       <span class="nav-icon">⚙️</span>
@@ -909,7 +1088,17 @@
       </div>
       <div class="form-group">
         <label class="form-label">上課日期</label>
-        <input type="date" id="newSesDate" class="form-input" />
+        <input type="date" id="newSesDate" class="form-input" onchange="autoSuggestTimesByDate('newSesDate', 'newSesStart', 'newSesEnd')" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">開始時間（同步日曆與通知用）</label>
+          <input type="time" id="newSesStart" class="form-input" value="18:00" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">結束時間</label>
+          <input type="time" id="newSesEnd" class="form-input" value="20:00" />
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label">上課場地（直接選擇體育館或 Studio）</label>
@@ -933,20 +1122,39 @@
         </select>
         <input type="text" id="newSesVenueCustom" class="form-input hidden" style="margin-top:8px;" placeholder="輸入自訂場地名稱" />
       </div>
-      <button class="btn btn-primary btn-block" onclick="confirmAddSession()">建立課堂並開始點名</button>
+      <div class="form-group">
+        <label class="form-label">單堂練習通知備註（選填，會顯示於每週練習通知）</label>
+        <input type="text" id="newSesNote" class="form-input" placeholder="例如：7-8pm因為book唔到所以會喺戶外練習🙏" />
+      </div>
+      <label style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:#0284c7; margin-bottom:12px; cursor:pointer;">
+        <input type="checkbox" id="newSesSyncCalCheck" />
+        建立後同時彈出「加入 iPhone 日曆」
+      </label>
+      <button class="btn btn-primary btn-block" onclick="confirmAddSession()">建立課堂</button>
     </div>
   </div>
 
-  <!-- Modal: Edit Session Venue / Date -->
+  <!-- Modal: Edit Session Venue / Date / Time / Note -->
   <div id="editSessionModal" class="modal-backdrop">
     <div class="modal-box">
       <div class="modal-header">
-        <div class="modal-title">✏️ 修改本堂日期 / 場地</div>
+        <div class="modal-title">✏️ 修改本堂日期 / 時間 / 場地</div>
         <button class="close-btn" onclick="closeModal('editSessionModal')">✕</button>
       </div>
+      <input type="hidden" id="editSesTargetId" />
       <div class="form-group">
         <label class="form-label">上課日期</label>
         <input type="date" id="editSesDate" class="form-input" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">開始時間</label>
+          <input type="time" id="editSesStart" class="form-input" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">結束時間</label>
+          <input type="time" id="editSesEnd" class="form-input" />
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label">上課場地（直接選擇體育館或 Studio）</label>
@@ -969,6 +1177,10 @@
           <option value="__CUSTOM__">其他場地（手動輸入...）</option>
         </select>
         <input type="text" id="editSesVenueCustom" class="form-input hidden" style="margin-top:8px;" placeholder="輸入自訂場地名稱" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">單堂練習通知備註（選填）</label>
+        <input type="text" id="editSesNote" class="form-input" placeholder="例如：(天水圍站下面) 或 戶外練習提醒" />
       </div>
       <button class="btn btn-primary btn-block" onclick="confirmEditSession()">儲存修改</button>
     </div>
@@ -1005,12 +1217,30 @@
         </div>
       </div>
       <div class="form-group">
-        <label class="form-label">家長 WhatsApp 電話（選填，8位數字，填寫後可直入該家長對話）</label>
+        <label class="form-label">常規上堂星期（用於每週場地通知自動篩選日子）</label>
+        <div class="weekday-picker" id="stuRegularDaysPicker">
+          <button type="button" class="wd-chip" data-day="1" onclick="toggleStudentModalDay(1)">一</button>
+          <button type="button" class="wd-chip" data-day="2" onclick="toggleStudentModalDay(2)">二</button>
+          <button type="button" class="wd-chip" data-day="3" onclick="toggleStudentModalDay(3)">三</button>
+          <button type="button" class="wd-chip" data-day="4" onclick="toggleStudentModalDay(4)">四</button>
+          <button type="button" class="wd-chip" data-day="5" onclick="toggleStudentModalDay(5)">五</button>
+          <button type="button" class="wd-chip" data-day="6" onclick="toggleStudentModalDay(6)">六</button>
+          <button type="button" class="wd-chip" data-day="0" onclick="toggleStudentModalDay(0)">日</button>
+        </div>
+        <div style="display:flex; gap:6px; margin-top:6px;">
+          <button type="button" class="btn btn-outline btn-xs" onclick="setStudentModalDays([5])">淨係五</button>
+          <button type="button" class="btn btn-outline btn-xs" onclick="setStudentModalDays([0])">淨係日</button>
+          <button type="button" class="btn btn-outline btn-xs" onclick="setStudentModalDays([5,6,0])">五、六、日</button>
+          <button type="button" class="btn btn-outline btn-xs" onclick="setStudentModalDays([])">清除</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">家長 WhatsApp 電話（選填，8位數字，填寫後一按直入家長對話）</label>
         <input type="tel" id="stuParentPhoneInput" class="form-input" inputmode="numeric" placeholder="例如：91234567（留空則由 WhatsApp 揀聯絡人）" />
       </div>
       <div class="form-group">
-        <label class="form-label">兄弟姊妹合併組別（選填，同組填相同名稱即可合併帳單）</label>
-        <input type="text" id="stuSiblingInput" class="form-input" placeholder="例如：謝卓瑜, 謝卓迦（無則留空）" />
+        <label class="form-label">兄弟姊妹合併組別（選填，同組填相同名稱即可合併帳單與通知）</label>
+        <input type="text" id="stuSiblingInput" class="form-input" placeholder="例如：陳家兄妹（無則留空）" />
       </div>
       <button class="btn btn-primary btn-block" onclick="saveStudent()">儲存學生資料</button>
     </div>
@@ -1059,10 +1289,30 @@
       return `${y}-${m}`;
     }
 
+    function getMondayOfDate(dateObj) {
+      const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      const day = d.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return toISODateString(d);
+    }
+
+    function toISODateString(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function parseISODate(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
     function createEmptyState() {
       return {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '4.2-pwa-shell',
+        version: '4.3-pwa-shell',
         settings: {
           orgName: 'JTI',
           regionLabel: '屯門/天水圍',
@@ -1076,13 +1326,19 @@
         students: [],
         sessions: [],
         paidStatus: {},
+        weekNotes: {},
+        weekNotified: {},
         currentMonth: getDefaultMonth(),
         selectedSessionId: null,
+        selectedWeekStart: getMondayOfDate(new Date()),
         showMatrix: false
       };
     }
 
     let state = loadState();
+    let customSelectedSessionIds = new Set();
+    let parentSessionOverrides = {};
+    let modalStudentRegularDays = [];
 
     function loadState() {
       try {
@@ -1101,10 +1357,21 @@
           ...base,
           ...parsed,
           settings: mergedSettings,
-          students: Array.isArray(parsed.students) ? parsed.students : [],
-          sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+          students: Array.isArray(parsed.students) ? parsed.students.map(s => ({
+            ...s,
+            regularDays: Array.isArray(s.regularDays) ? s.regularDays : []
+          })) : [],
+          sessions: Array.isArray(parsed.sessions) ? parsed.sessions.map(s => ({
+            ...s,
+            startTime: s.startTime || '',
+            endTime: s.endTime || '',
+            note: s.note || ''
+          })) : [],
           paidStatus: parsed.paidStatus || {},
-          currentMonth: parsed.currentMonth || getDefaultMonth()
+          weekNotes: parsed.weekNotes || {},
+          weekNotified: parsed.weekNotified || {},
+          currentMonth: parsed.currentMonth || getDefaultMonth(),
+          selectedWeekStart: parsed.selectedWeekStart || getMondayOfDate(new Date())
         };
       } catch (e) {
         return createEmptyState();
@@ -1114,13 +1381,16 @@
     function saveState() {
       const toSave = {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '4.2-pwa-shell',
+        version: '4.3-pwa-shell',
         settings: state.settings,
         students: state.students,
         sessions: state.sessions,
         paidStatus: state.paidStatus,
+        weekNotes: state.weekNotes,
+        weekNotified: state.weekNotified,
         currentMonth: state.currentMonth,
-        selectedSessionId: state.selectedSessionId
+        selectedSessionId: state.selectedSessionId,
+        selectedWeekStart: state.selectedWeekStart
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
     }
@@ -1131,6 +1401,21 @@
       el.classList.add('show');
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => el.classList.remove('show'), duration);
+    }
+
+    /* Check URL parameter for iOS Shortcuts Calendar Import (?cal=...) */
+    function checkUrlCalendarImport() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const calText = params.get('cal') || params.get('import_cal');
+        if (calText && calText.trim()) {
+          const added = importScheduleFromFreeText(calText);
+          if (added > 0) {
+            showToast(`✅ 已從 iPhone 日曆捷徑自動匯入 ${added} 堂練習！`, 3600);
+          }
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+      } catch (e) {}
     }
 
     /* PIN Lock Logic */
@@ -1173,11 +1458,12 @@
 
     /* Navigation & Month Controls */
     function switchTab(tab) {
-      ['attendance', 'billing', 'settings'].forEach(t => {
+      ['attendance', 'schedule', 'billing', 'settings'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
         document.getElementById(`nav-${t}`).classList.toggle('active', t === tab);
       });
       if (tab === 'attendance') renderAttendance();
+      if (tab === 'schedule') renderWeeklySchedule();
       if (tab === 'billing') renderBilling();
       if (tab === 'settings') renderSettings();
     }
@@ -1207,6 +1493,25 @@
       if (ses.label) return ses.label;
       const base = formatDateLabel(ses.date);
       return ses.venue ? `${base} (${ses.venue})` : base;
+    }
+
+    function formatTimeRangeCompact(startTime, endTime) {
+      if (!startTime) return '';
+      const fmtPart = (tStr) => {
+        const [hh, mm] = tStr.split(':').map(Number);
+        const period = hh >= 12 ? 'pm' : 'am';
+        let h12 = hh % 12;
+        if (h12 === 0) h12 = 12;
+        const mPart = mm ? `:${String(mm).padStart(2, '0')}` : '';
+        return { text: `${h12}${mPart}`, period };
+      };
+      const s = fmtPart(startTime);
+      if (!endTime) return `${s.text}${s.period}`;
+      const e = fmtPart(endTime);
+      if (s.period === e.period) {
+        return `${s.text}-${e.text}${e.period}`;
+      }
+      return `${s.text}${s.period}-${e.text}${e.period}`;
     }
 
     function formatCompactDateForReceipt(ses, isTrial) {
@@ -1265,18 +1570,39 @@
       return sel.value.trim();
     }
 
+    function autoSuggestTimesByDate(dateInputId, startId, endId) {
+      const val = document.getElementById(dateInputId).value;
+      if (!val) return;
+      const dt = parseISODate(val);
+      const day = dt.getDay();
+      if (day === 0) {
+        document.getElementById(startId).value = '12:00';
+        document.getElementById(endId).value = '14:00';
+      } else if (day === 6) {
+        document.getElementById(startId).value = '17:00';
+        document.getElementById(endId).value = '19:00';
+      } else {
+        document.getElementById(startId).value = '18:00';
+        document.getElementById(endId).value = '20:00';
+      }
+    }
+
     /* Add & Edit Session */
-    function openAddSessionModal() {
-      const today = new Date();
-      const yyyy = today.getFullYear();
-      const mm = String(today.getMonth() + 1).padStart(2, '0');
-      const dd = String(today.getDate()).padStart(2, '0');
-      const todayStr = `${yyyy}-${mm}-${dd}`;
-      document.getElementById('newSesDate').value = todayStr.startsWith(state.currentMonth)
-        ? todayStr
-        : `${state.currentMonth}-01`;
+    function openAddSessionModal(prefillDate = null) {
+      const todayStr = prefillDate || toISODateString(new Date());
+      const targetDate = prefillDate
+        ? prefillDate
+        : (todayStr.startsWith(state.currentMonth) ? todayStr : `${state.currentMonth}-01`);
+      document.getElementById('newSesDate').value = targetDate;
+      autoSuggestTimesByDate('newSesDate', 'newSesStart', 'newSesEnd');
       setVenueDropdownValue('newSesVenueSelect', 'newSesVenueCustom', '');
+      document.getElementById('newSesNote').value = '';
+      document.getElementById('newSesSyncCalCheck').checked = false;
       document.getElementById('addSessionModal').classList.add('open');
+    }
+
+    function openAddSessionModalForWeek() {
+      openAddSessionModal(state.selectedWeekStart || toISODateString(new Date()));
     }
 
     function confirmAddSession() {
@@ -1285,7 +1611,12 @@
         showToast('請選擇上課日期');
         return;
       }
+      const startTime = document.getElementById('newSesStart').value || '';
+      const endTime = document.getElementById('newSesEnd').value || '';
       const venue = getVenueFromDropdown('newSesVenueSelect', 'newSesVenueCustom');
+      const note = document.getElementById('newSesNote').value.trim();
+      const syncCal = document.getElementById('newSesSyncCalCheck').checked;
+
       const baseLabel = formatDateLabel(dateVal);
       const label = venue ? `${baseLabel} (${venue})` : baseLabel;
       const month = dateVal.slice(0, 7);
@@ -1293,44 +1624,64 @@
         id: 'ses-' + Date.now(),
         month,
         date: dateVal,
+        startTime,
+        endTime,
         venue,
+        note,
         label,
         records: {}
       };
       state.sessions.push(newSes);
       state.currentMonth = month;
       state.selectedSessionId = newSes.id;
+      state.selectedWeekStart = getMondayOfDate(parseISODate(dateVal));
       saveState();
       closeModal('addSessionModal');
-      switchTab('attendance');
+      renderAll();
       showToast(`已新增課堂：${label}`);
+
+      if (syncCal) {
+        downloadIcsForSessions([newSes], `JTI練習_${dateVal}.ics`);
+      }
     }
 
-    function openEditSessionModal() {
-      const monthSessions = getMonthSessions(state.currentMonth);
-      const activeSes = monthSessions.find(s => s.id === state.selectedSessionId);
+    function openEditSessionModal(targetSesId = null) {
+      const idToEdit = targetSesId || state.selectedSessionId;
+      const activeSes = state.sessions.find(s => s.id === idToEdit);
       if (!activeSes) return;
+      document.getElementById('editSesTargetId').value = activeSes.id;
       document.getElementById('editSesDate').value = activeSes.date;
+      document.getElementById('editSesStart').value = activeSes.startTime || '';
+      document.getElementById('editSesEnd').value = activeSes.endTime || '';
       setVenueDropdownValue('editSesVenueSelect', 'editSesVenueCustom', activeSes.venue || '');
+      document.getElementById('editSesNote').value = activeSes.note || '';
       document.getElementById('editSessionModal').classList.add('open');
     }
 
     function confirmEditSession() {
-      const monthSessions = getMonthSessions(state.currentMonth);
-      const activeSes = monthSessions.find(s => s.id === state.selectedSessionId);
+      const idToEdit = document.getElementById('editSesTargetId').value || state.selectedSessionId;
+      const activeSes = state.sessions.find(s => s.id === idToEdit);
       if (!activeSes) return;
       const dateVal = document.getElementById('editSesDate').value;
       if (!dateVal) {
         showToast('請選擇上課日期');
         return;
       }
+      const startTime = document.getElementById('editSesStart').value || '';
+      const endTime = document.getElementById('editSesEnd').value || '';
       const venue = getVenueFromDropdown('editSesVenueSelect', 'editSesVenueCustom');
+      const note = document.getElementById('editSesNote').value.trim();
+
       const baseLabel = formatDateLabel(dateVal);
       activeSes.date = dateVal;
       activeSes.month = dateVal.slice(0, 7);
+      activeSes.startTime = startTime;
+      activeSes.endTime = endTime;
       activeSes.venue = venue;
+      activeSes.note = note;
       activeSes.label = venue ? `${baseLabel} (${venue})` : baseLabel;
       state.currentMonth = activeSes.month;
+      state.selectedWeekStart = getMondayOfDate(parseISODate(dateVal));
       saveState();
       closeModal('editSessionModal');
       renderAll();
@@ -1342,7 +1693,7 @@
       state.sessions = state.sessions.filter(s => s.id !== sesId);
       if (state.selectedSessionId === sesId) state.selectedSessionId = null;
       saveState();
-      renderAttendance();
+      renderAll();
       showToast('已刪除課堂');
     }
 
@@ -1368,10 +1719,11 @@
       pillsEl.innerHTML = monthSessions.map(ses => {
         const count = Object.keys(ses.records || {}).length;
         const isActive = ses.id === state.selectedSessionId;
+        const timeStr = formatTimeRangeCompact(ses.startTime, ses.endTime);
         return `
           <button class="session-pill ${isActive ? 'active' : ''}" onclick="selectSession('${ses.id}')">
             <div>${formatSessionDisplay(ses)}</div>
-            <div class="session-pill-sub">${count} 人出席</div>
+            <div class="session-pill-sub">${timeStr ? timeStr + '・' : ''}${count} 人出席</div>
           </button>
         `;
       }).join('');
@@ -1380,6 +1732,7 @@
       const records = activeSes.records || {};
       const presentCount = Object.keys(records).length;
       const sesTotalFee = Object.values(records).reduce((sum, r) => sum + (Number(r.fee) || 0), 0);
+      const timeStr = formatTimeRangeCompact(activeSes.startTime, activeSes.endTime);
 
       if (state.students.length === 0) {
         document.getElementById('attendanceEditorContent').innerHTML = `
@@ -1421,13 +1774,13 @@
       document.getElementById('attendanceEditorContent').innerHTML = `
         <div class="card-title" style="flex-wrap:wrap; gap:6px;">
           <div>
-            <span>📝 ${formatSessionDisplay(activeSes)}</span>
+            <span>📝 ${formatSessionDisplay(activeSes)} ${timeStr ? `<small style="color:var(--primary-mid);">${timeStr}</small>` : ''}</span>
             <div style="font-size:12px; color:var(--accent); font-weight:600; margin-top:2px;">
               出席 ${presentCount} 人・本堂學費 $${sesTotalFee.toLocaleString()}
             </div>
           </div>
           <div style="display:flex; gap:6px;">
-            <button class="btn btn-outline btn-sm" onclick="openEditSessionModal()">✏️ 改日期/場地</button>
+            <button class="btn btn-outline btn-sm" onclick="openEditSessionModal('${activeSes.id}')">✏️ 修改</button>
             <button class="btn btn-danger-outline btn-sm" onclick="deleteSession('${activeSes.id}')">刪除本堂</button>
           </div>
         </div>
@@ -1497,7 +1850,619 @@
       renderAttendance();
     }
 
-    /* Billing & Matrix Calculations */
+    /* =====================================================================
+       TAB 2: WEEKLY SCHEDULE, IPHONE CALENDAR SYNC & SMART PARENT NOTIFIER
+       ===================================================================== */
+    function getWeekSessions(mondayStr) {
+      const start = parseISODate(mondayStr);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      const endStr = toISODateString(end);
+      return state.sessions
+        .filter(s => s.date >= mondayStr && s.date <= endStr)
+        .sort((a, b) => a.date.localeCompare(b.date) || (a.startTime || '').localeCompare(b.startTime || ''));
+    }
+
+    function shiftSelectedWeek(daysDelta) {
+      const d = parseISODate(state.selectedWeekStart || getMondayOfDate(new Date()));
+      d.setDate(d.getDate() + daysDelta);
+      state.selectedWeekStart = toISODateString(d);
+      customSelectedSessionIds = new Set();
+      parentSessionOverrides = {};
+      saveState();
+      renderWeeklySchedule();
+    }
+
+    function jumpToCurrentWeek() {
+      state.selectedWeekStart = getMondayOfDate(new Date());
+      customSelectedSessionIds = new Set();
+      parentSessionOverrides = {};
+      saveState();
+      renderWeeklySchedule();
+    }
+
+    function saveWeekGlobalNote(val) {
+      const wk = state.selectedWeekStart;
+      if (val.trim()) {
+        state.weekNotes[wk] = val;
+      } else {
+        delete state.weekNotes[wk];
+      }
+      saveState();
+      renderCustomSchedulePreviewOnly();
+      renderParentNotifierList();
+    }
+
+    function buildWeeklyPracticeMessage(selectedSessions, weekGlobalNote) {
+      if (!selectedSessions || selectedSessions.length === 0) {
+        return '今個星期練習\n（暫未選擇任何上課日子）';
+      }
+      const blocks = selectedSessions.map(ses => {
+        const dt = parseISODate(ses.date);
+        const dayNum = dt.getDate();
+        const monthNum = dt.getMonth() + 1;
+        const wd = WEEKDAYS_ZH[dt.getDay()];
+        const venueText = ses.venue || '待定場地';
+        const timeText = formatTimeRangeCompact(ses.startTime, ses.endTime);
+        let line = `${dayNum}/${monthNum}（${wd}）：${venueText}${timeText ? ' ' + timeText : ''}`;
+        if (ses.note && ses.note.trim()) {
+          line += `\n${ses.note.trim()}`;
+        }
+        return line;
+      });
+
+      let msg = '今個星期練習\n' + blocks.join('\n\n');
+      if (weekGlobalNote && weekGlobalNote.trim()) {
+        msg += '\n\n' + weekGlobalNote.trim();
+      }
+      return msg;
+    }
+
+    function renderWeeklySchedule() {
+      const wkStart = state.selectedWeekStart || getMondayOfDate(new Date());
+      const startDt = parseISODate(wkStart);
+      const endDt = new Date(startDt);
+      endDt.setDate(startDt.getDate() + 6);
+      document.getElementById('weekRangeLabel').textContent =
+        `週期：${startDt.getMonth() + 1}月${startDt.getDate()}日（一）至 ${endDt.getMonth() + 1}月${endDt.getDate()}日（日）`;
+
+      const weekSessions = getWeekSessions(wkStart);
+      document.getElementById('weekGlobalNoteInput').value = state.weekNotes[wkStart] || '';
+
+      // Initialize customSelectedSessionIds to all sessions of the week if empty
+      const validIds = new Set(weekSessions.map(s => s.id));
+      customSelectedSessionIds = new Set([...customSelectedSessionIds].filter(id => validIds.has(id)));
+      if (customSelectedSessionIds.size === 0 && weekSessions.length > 0) {
+        weekSessions.forEach(s => customSelectedSessionIds.add(s.id));
+      }
+
+      const listEl = document.getElementById('weekSessionsList');
+      if (weekSessions.length === 0) {
+        listEl.innerHTML = `<div class="empty-state" style="padding:14px 8px;">本週暫無已登記嘅練習場地，請按下方「＋ 新增本週練習」或從日曆／訂場文字匯入。</div>`;
+      } else {
+        listEl.innerHTML = weekSessions.map(ses => {
+          const dt = parseISODate(ses.date);
+          const dLabel = `${dt.getDate()}/${dt.getMonth() + 1}（${WEEKDAYS_ZH[dt.getDay()]}）`;
+          const tLabel = formatTimeRangeCompact(ses.startTime, ses.endTime);
+          return `
+            <div class="schedule-session-item">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                <div>
+                  <div style="font-size:14px; font-weight:700; color:var(--text);">
+                    ${dLabel}：${ses.venue || '（未填場地）'} <span style="color:var(--primary-mid);">${tLabel}</span>
+                  </div>
+                  ${ses.note ? `<div style="font-size:12px; color:#b45309; margin-top:3px;">💬 ${ses.note}</div>` : ''}
+                </div>
+                <div style="display:flex; gap:5px; flex-shrink:0;">
+                  <button class="btn btn-outline btn-xs" onclick="syncSingleSessionToCalendar('${ses.id}')" title="加入 iPhone 日曆">📅</button>
+                  <button class="btn btn-outline btn-xs" onclick="openEditSessionModal('${ses.id}')">✏️</button>
+                  <button class="btn btn-danger-outline btn-xs" onclick="deleteSession('${ses.id}')">✕</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Render Custom Multi-Day Pills
+      const pillsEl = document.getElementById('customWeekDayPills');
+      if (weekSessions.length === 0) {
+        pillsEl.innerHTML = '';
+      } else {
+        pillsEl.innerHTML = weekSessions.map(ses => {
+          const dt = parseISODate(ses.date);
+          const wd = WEEKDAYS_ZH[dt.getDay()];
+          const active = customSelectedSessionIds.has(ses.id);
+          return `
+            <button type="button" class="week-day-pill ${active ? 'active' : ''}" onclick="toggleCustomWeekSession('${ses.id}')">
+              <span>${active ? '✓' : '○'}</span>
+              <span>${dt.getDate()}/${dt.getMonth() + 1}（${wd}）</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      renderCustomSchedulePreviewOnly();
+      renderParentNotifierList();
+    }
+
+    function toggleCustomWeekSession(sesId) {
+      if (customSelectedSessionIds.has(sesId)) {
+        customSelectedSessionIds.delete(sesId);
+      } else {
+        customSelectedSessionIds.add(sesId);
+      }
+      renderWeeklySchedule();
+    }
+
+    function renderCustomSchedulePreviewOnly() {
+      const wkStart = state.selectedWeekStart || getMondayOfDate(new Date());
+      const weekSessions = getWeekSessions(wkStart);
+      const chosen = weekSessions.filter(s => customSelectedSessionIds.has(s.id));
+      const msg = buildWeeklyPracticeMessage(chosen, state.weekNotes[wkStart] || '');
+      document.getElementById('customSchedulePreview').textContent = msg;
+    }
+
+    function copyCustomScheduleMessage() {
+      const text = document.getElementById('customSchedulePreview').textContent;
+      copyTextToClipboardFirst(text);
+      showToast('📋 已複製練習時間表文字！');
+    }
+
+    function sendCustomScheduleWhatsApp() {
+      const text = document.getElementById('customSchedulePreview').textContent;
+      openWhatsAppWithText(text, '');
+    }
+
+    /* Per-Parent / Student Filtered List */
+    function getParentNotifierTargets() {
+      const merge = !!state.settings.mergeSiblings;
+      const targets = [];
+      const visited = new Set();
+
+      state.students.forEach(stu => {
+        if (visited.has(stu.id)) return;
+        const grp = (stu.siblingGroup || '').trim();
+        if (merge && grp) {
+          const members = state.students.filter(s => (s.siblingGroup || '').trim() === grp);
+          members.forEach(m => visited.add(m.id));
+          const displayName = members.map(m => m.name).join(' & ');
+          const parentPhone = (members.find(m => (m.parentPhone || '').trim())?.parentPhone || '').trim();
+          const daySet = new Set();
+          members.forEach(m => (m.regularDays || []).forEach(d => daySet.add(Number(d))));
+          targets.push({
+            targetKey: `grp_${grp}`,
+            displayName,
+            parentPhone,
+            regularDays: [...daySet]
+          });
+        } else {
+          visited.add(stu.id);
+          targets.push({
+            targetKey: `stu_${stu.id}`,
+            displayName: stu.name,
+            parentPhone: (stu.parentPhone || '').trim(),
+            regularDays: (stu.regularDays || []).map(Number)
+          });
+        }
+      });
+
+      return targets;
+    }
+
+    function getChosenSessionsForTarget(target, weekSessions) {
+      if (parentSessionOverrides[target.targetKey]) {
+        const overrideSet = parentSessionOverrides[target.targetKey];
+        return weekSessions.filter(s => overrideSet.has(s.id));
+      }
+      if (target.regularDays && target.regularDays.length > 0) {
+        const matched = weekSessions.filter(s => {
+          const wd = parseISODate(s.date).getDay();
+          return target.regularDays.includes(wd);
+        });
+        return matched;
+      }
+      return weekSessions;
+    }
+
+    function toggleParentTargetSession(targetKey, sesId) {
+      const wkStart = state.selectedWeekStart || getMondayOfDate(new Date());
+      const weekSessions = getWeekSessions(wkStart);
+      const targets = getParentNotifierTargets();
+      const target = targets.find(t => t.targetKey === targetKey);
+      if (!target) return;
+
+      if (!parentSessionOverrides[targetKey]) {
+        const initial = getChosenSessionsForTarget(target, weekSessions).map(s => s.id);
+        parentSessionOverrides[targetKey] = new Set(initial);
+      }
+      if (parentSessionOverrides[targetKey].has(sesId)) {
+        parentSessionOverrides[targetKey].delete(sesId);
+      } else {
+        parentSessionOverrides[targetKey].add(sesId);
+      }
+      renderParentNotifierList();
+    }
+
+    function renderParentNotifierList() {
+      const container = document.getElementById('parentNotifierList');
+      const wkStart = state.selectedWeekStart || getMondayOfDate(new Date());
+      const weekSessions = getWeekSessions(wkStart);
+      const targets = getParentNotifierTargets();
+
+      if (targets.length === 0) {
+        container.innerHTML = `<div class="card empty-state">暫無學生名單，請先在「學生與設定」新增學生並勾選常規上堂日。</div>`;
+        return;
+      }
+
+      if (weekSessions.length === 0) {
+        container.innerHTML = `<div class="card empty-state">本週暫未建立練習場地，建立後即可喺度一鍵分流發送畀各家長。</div>`;
+        return;
+      }
+
+      container.innerHTML = targets.map(t => {
+        const chosenSessions = getChosenSessionsForTarget(t, weekSessions);
+        const chosenIds = new Set(chosenSessions.map(s => s.id));
+        const msg = buildWeeklyPracticeMessage(chosenSessions, state.weekNotes[wkStart] || '');
+        const notifiedFlagKey = `${wkStart}_${t.targetKey}`;
+        const isNotified = !!state.weekNotified[notifiedFlagKey];
+        const encodedTarget = encodeURIComponent(t.targetKey);
+
+        const regularHint = (t.regularDays && t.regularDays.length > 0)
+          ? `常規：星期${t.regularDays.map(d => WEEKDAYS_ZH[d]).join('、')}`
+          : '未設常規日（預設全週，可點下方按鈕自選）';
+
+        const dayButtons = weekSessions.map(ses => {
+          const dt = parseISODate(ses.date);
+          const wd = WEEKDAYS_ZH[dt.getDay()];
+          const isOn = chosenIds.has(ses.id);
+          return `
+            <button type="button" class="wd-chip-sm ${isOn ? 'active' : ''}" onclick="toggleParentTargetSession('${t.targetKey}', '${ses.id}')">
+              ${dt.getDate()}/${dt.getMonth() + 1}(${wd})
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <div class="bill-card ${isNotified ? 'paid' : ''}">
+            <div class="bill-header" style="margin-bottom:6px;">
+              <div>
+                <div class="bill-name">
+                  ${t.displayName}
+                  ${isNotified ? `<span class="badge-paid" style="margin-left:6px;">✓ 本週已通知</span>` : ''}
+                </div>
+                <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;">
+                  ${regularHint}${t.parentPhone ? `・📞 ${t.parentPhone}` : ''}
+                </div>
+              </div>
+              <span style="font-size:12px; font-weight:700; color:var(--primary);">已選 ${chosenSessions.length} 日</span>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px;">
+              ${dayButtons}
+            </div>
+
+            <div class="template-preview-box" style="margin-top:0; margin-bottom:9px; font-size:12px;">${escapeHtml(msg)}</div>
+
+            <div class="bill-actions">
+              <button class="btn btn-whatsapp" style="flex:1.4;" onclick="sendParentWeeklyWhatsApp('${encodedTarget}')">💬 發送 WhatsApp</button>
+              <button class="btn btn-outline" style="flex:0.8;" onclick="copyParentWeeklyMessage('${encodedTarget}')">📋 複製</button>
+              <button class="btn btn-outline btn-sm" onclick="toggleWeekNotified('${encodedTarget}')">
+                ${isNotified ? '取消已通知' : '標記已通知'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getParentTargetMessageAndPhone(encodedTarget) {
+      const targetKey = decodeURIComponent(encodedTarget);
+      const wkStart = state.selectedWeekStart || getMondayOfDate(new Date());
+      const weekSessions = getWeekSessions(wkStart);
+      const target = getParentNotifierTargets().find(t => t.targetKey === targetKey);
+      if (!target) return null;
+      const chosenSessions = getChosenSessionsForTarget(target, weekSessions);
+      const msg = buildWeeklyPracticeMessage(chosenSessions, state.weekNotes[wkStart] || '');
+      return { target, msg, wkStart };
+    }
+
+    function sendParentWeeklyWhatsApp(encodedTarget) {
+      const info = getParentTargetMessageAndPhone(encodedTarget);
+      if (!info) return;
+      state.weekNotified[`${info.wkStart}_${info.target.targetKey}`] = true;
+      saveState();
+      renderParentNotifierList();
+      openWhatsAppWithText(info.msg, info.target.parentPhone);
+    }
+
+    function copyParentWeeklyMessage(encodedTarget) {
+      const info = getParentTargetMessageAndPhone(encodedTarget);
+      if (!info) return;
+      copyTextToClipboardFirst(info.msg);
+      showToast(`📋 已複製「${info.target.displayName}」的練習通知！`);
+    }
+
+    function toggleWeekNotified(encodedTarget) {
+      const targetKey = decodeURIComponent(encodedTarget);
+      const wkStart = state.selectedWeekStart || getMondayOfDate(new Date());
+      const flagKey = `${wkStart}_${targetKey}`;
+      state.weekNotified[flagKey] = !state.weekNotified[flagKey];
+      saveState();
+      renderParentNotifierList();
+    }
+
+    function resetWeekNotifiedFlags() {
+      const wkStart = state.selectedWeekStart || getMondayOfDate(new Date());
+      Object.keys(state.weekNotified).forEach(k => {
+        if (k.startsWith(wkStart + '_')) delete state.weekNotified[k];
+      });
+      saveState();
+      renderParentNotifierList();
+      showToast('已重設本週通知狀態');
+    }
+
+    function openWhatsAppWithText(text, rawPhone) {
+      copyTextToClipboardFirst(text);
+      const encoded = encodeURIComponent(text);
+      const cleanDigits = (rawPhone || '').replace(/\D/g, '');
+      let waUrl = '';
+      if (cleanDigits.length === 8) {
+        waUrl = `https://wa.me/852${cleanDigits}?text=${encoded}`;
+      } else if (cleanDigits.length > 8) {
+        waUrl = `https://wa.me/${cleanDigits}?text=${encoded}`;
+      } else {
+        waUrl = `https://api.whatsapp.com/send?text=${encoded}`;
+      }
+      window.open(waUrl, '_blank');
+    }
+
+    /* =====================================================================
+       IPHONE CALENDAR (.ICS) EXPORT & SMART TEXT / ICS IMPORT
+       ===================================================================== */
+    function formatIcsDateTime(dateStr, timeStr) {
+      const dClean = dateStr.replace(/-/g, '');
+      const tClean = (timeStr || '18:00').replace(/:/g, '').padEnd(6, '0').slice(0, 6);
+      return `${dClean}T${tClean}`;
+    }
+
+    function escapeIcsText(str) {
+      return (str || '')
+        .replace(/\\/g, '\\\\')
+        .replace(/;/g, '\\;')
+        .replace(/,/g, '\\,')
+        .replace(/\n/g, '\\n');
+    }
+
+    function downloadIcsForSessions(sessionsList, filename) {
+      if (!sessionsList || sessionsList.length === 0) {
+        showToast('沒有可匯出至日曆的課堂');
+        return;
+      }
+      const nowStamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const events = sessionsList.map(ses => {
+        const startT = ses.startTime || '18:00';
+        let endT = ses.endTime;
+        if (!endT) {
+          const [hh, mm] = startT.split(':').map(Number);
+          endT = `${String((hh + 2) % 24).padStart(2, '0')}:${String(mm || 0).padStart(2, '0')}`;
+        }
+        const summary = `${state.settings.orgName || 'JTI'} 跳繩練習${ses.venue ? ' - ' + ses.venue : ''}`;
+        const desc = ses.note ? ses.note : '跳繩訓練課堂';
+        return [
+          'BEGIN:VEVENT',
+          `UID:${ses.id}@jti-coach-app`,
+          `DTSTAMP:${nowStamp}`,
+          `DTSTART;TZID=Asia/Hong_Kong:${formatIcsDateTime(ses.date, startT)}`,
+          `DTEND;TZID=Asia/Hong_Kong:${formatIcsDateTime(ses.date, endT)}`,
+          `SUMMARY:${escapeIcsText(summary)}`,
+          `LOCATION:${escapeIcsText(ses.venue || '')}`,
+          `DESCRIPTION:${escapeIcsText(desc)}`,
+          'END:VEVENT'
+        ].join('\r\n');
+      });
+
+      const icsContent = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//JTI Coach App//HK//ZH',
+        'CALSCALE:GREGORIAN',
+        ...events,
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('📅 已生成日曆檔，請按「加入」寫入 iPhone 日曆！', 3400);
+    }
+
+    function syncWeekToIphoneCalendar() {
+      const wkStart = state.selectedWeekStart || getMondayOfDate(new Date());
+      const weekSessions = getWeekSessions(wkStart);
+      downloadIcsForSessions(weekSessions, `JTI本週練習_${wkStart}.ics`);
+    }
+
+    function syncSingleSessionToCalendar(sesId) {
+      const ses = state.sessions.find(s => s.id === sesId);
+      if (!ses) return;
+      downloadIcsForSessions([ses], `JTI練習_${ses.date}.ics`);
+    }
+
+    function toggleCalendarImportPanel() {
+      const panel = document.getElementById('calendarImportPanel');
+      const btn = document.getElementById('toggleCalImportBtn');
+      const isHidden = panel.classList.toggle('hidden');
+      btn.textContent = isHidden ? '展開匯入' : '收起';
+    }
+
+    function importScheduleFromFreeText(rawText) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const curYear = new Date().getFullYear();
+      let addedCount = 0;
+
+      lines.forEach((line, idx) => {
+        let dateStr = '';
+        // Match YYYY-MM-DD or YYYY/MM/DD
+        let mIso = line.match(/(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})/);
+        if (mIso) {
+          dateStr = `${mIso[1]}-${String(mIso[2]).padStart(2, '0')}-${String(mIso[3]).padStart(2, '0')}`;
+        } else {
+          // Match DD/MM or D/M
+          let mDm = line.match(/(\d{1,2})\/(\d{1,2})/);
+          if (mDm) {
+            const dNum = Number(mDm[1]);
+            const mNum = Number(mDm[2]);
+            if (mNum >= 1 && mNum <= 12 && dNum >= 1 && dNum <= 31) {
+              dateStr = `${curYear}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
+            }
+          }
+        }
+        if (!dateStr) return;
+
+        // Parse Time Range (e.g. 18:00-20:00 or 6-8pm or 12-2pm)
+        let startTime = '';
+        let endTime = '';
+        const m24 = line.match(/(\d{1,2}:\d{2})\s*[-–~至]\s*(\d{1,2}:\d{2})/);
+        const m12 = line.match(/(\d{1,2})(?::(\d{2}))?\s*[-–~至]\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
+        if (m24) {
+          startTime = m24[1].padStart(5, '0');
+          endTime = m24[2].padStart(5, '0');
+        } else if (m12) {
+          let h1 = Number(m12[1]);
+          const min1 = m12[2] || '00';
+          let h2 = Number(m12[3]);
+          const min2 = m12[4] || '00';
+          const per = m12[5].toLowerCase();
+          if (per === 'pm') {
+            if (h2 < 12) h2 += 12;
+            if (h1 < 12 && h1 <= h2 - 12) h1 += 12;
+          }
+          startTime = `${String(h1).padStart(2, '0')}:${min1}`;
+          endTime = `${String(h2).padStart(2, '0')}:${min2}`;
+        }
+
+        // Parse Venue (check known venues first, otherwise strip date/time tokens)
+        let venue = '';
+        for (const pv of PRESET_VENUES) {
+          if (pv && line.includes(pv)) {
+            venue = pv;
+            break;
+          }
+        }
+        if (!venue && line.includes('屏山體育館')) venue = '屏山體育館';
+        if (!venue) {
+          const cleaned = line
+            .replace(/(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?/g, '')
+            .replace(/\d{1,2}\/\d{1,2}/g, '')
+            .replace(/[（(][一二三四五六日][）)]/g, '')
+            .replace(/(\d{1,2}:\d{2})\s*[-–~至]\s*(\d{1,2}:\d{2})/g, '')
+            .replace(/(\d{1,2})(?::\d{2})?\s*[-–~至]\s*(\d{1,2})(?::\d{2})?\s*(am|pm)/gi, '')
+            .replace(/[:：]/g, '')
+            .trim();
+          if (cleaned) venue = cleaned;
+        }
+
+        const baseLabel = formatDateLabel(dateStr);
+        const label = venue ? `${baseLabel} (${venue})` : baseLabel;
+        const newSes = {
+          id: `ses-${Date.now()}-${idx}`,
+          month: dateStr.slice(0, 7),
+          date: dateStr,
+          startTime,
+          endTime,
+          venue,
+          note: '',
+          label,
+          records: {}
+        };
+        state.sessions.push(newSes);
+        state.selectedWeekStart = getMondayOfDate(parseISODate(dateStr));
+        state.currentMonth = newSes.month;
+        addedCount++;
+      });
+
+      if (addedCount > 0) {
+        saveState();
+        renderAll();
+      }
+      return addedCount;
+    }
+
+    function parseAndImportScheduleText() {
+      const txt = document.getElementById('smartImportTextarea').value;
+      if (!txt.trim()) {
+        showToast('請先貼上日曆或訂場文字');
+        return;
+      }
+      const added = importScheduleFromFreeText(txt);
+      if (added > 0) {
+        document.getElementById('smartImportTextarea').value = '';
+        showToast(`✅ 成功識別並匯入 ${added} 堂練習！`);
+      } else {
+        showToast('未能識別日期，請確認格式包含日期（如 18/12 或 2026-12-18）');
+      }
+    }
+
+    function triggerIcsFileImport() {
+      document.getElementById('importIcsInput').value = '';
+      document.getElementById('importIcsInput').click();
+    }
+
+    function handleIcsFileImport(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = e.target.result || '';
+        const blocks = text.split('BEGIN:VEVENT').slice(1);
+        let added = 0;
+        blocks.forEach((blk, idx) => {
+          const dtStartMatch = blk.match(/DTSTART[^:]*:(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/);
+          if (!dtStartMatch) return;
+          const dateStr = `${dtStartMatch[1]}-${dtStartMatch[2]}-${dtStartMatch[3]}`;
+          const startTime = dtStartMatch[4] ? `${dtStartMatch[4]}:${dtStartMatch[5]}` : '';
+          const dtEndMatch = blk.match(/DTEND[^:]*:\d{8}T(\d{2})(\d{2})/);
+          const endTime = dtEndMatch ? `${dtEndMatch[1]}:${dtEndMatch[2]}` : '';
+          const locMatch = blk.match(/LOCATION:([^\r\n]+)/);
+          const sumMatch = blk.match(/SUMMARY:([^\r\n]+)/);
+          const venue = (locMatch ? locMatch[1] : (sumMatch ? sumMatch[1] : '')).replace(/\\,/g, ',').trim();
+          const baseLabel = formatDateLabel(dateStr);
+          state.sessions.push({
+            id: `ses-${Date.now()}-${idx}`,
+            month: dateStr.slice(0, 7),
+            date: dateStr,
+            startTime,
+            endTime,
+            venue,
+            note: '',
+            label: venue ? `${baseLabel} (${venue})` : baseLabel,
+            records: {}
+          });
+          state.selectedWeekStart = getMondayOfDate(parseISODate(dateStr));
+          state.currentMonth = dateStr.slice(0, 7);
+          added++;
+        });
+        if (added > 0) {
+          saveState();
+          renderAll();
+          showToast(`✅ 已從 .ics 日曆檔匯入 ${added} 堂練習！`);
+        } else {
+          showToast('此 .ics 檔案內找不到有效行程');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /* =====================================================================
+       TAB 3: BILLING & MATRIX CALCULATIONS
+       ===================================================================== */
     function computeMonthlyBills() {
       const monthSessions = getMonthSessions(state.currentMonth);
       const studentSummaries = state.students.map(stu => {
@@ -1906,6 +2871,13 @@
       return copied;
     }
 
+    function escapeHtml(str) {
+      return (str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
     /* Method A: Sync Copy Text FIRST + Native Share Receipt Image */
     function shareWhatsAppBill(encodedKey) {
       const key = decodeURIComponent(encodedKey);
@@ -1927,7 +2899,6 @@
         sessionCount: bill.totalCount
       });
 
-      // 1. 必須喺彈出分享選單「之前」同步寫入剪貼簿，否則 iOS Safari 失去焦點會拒絕寫入
       copyTextToClipboardFirst(messageText);
 
       const canvas = buildReceiptCanvas(bill);
@@ -1936,7 +2907,6 @@
       const filename = `${state.settings.orgName}_收據_${safeName}_${state.currentMonth}.png`;
       const receiptFile = dataURLtoFile(dataUrl, filename);
 
-      // 2. 隨即彈出 iOS 原生分享選單傳送收據圖
       if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [receiptFile] }))) {
         showToast('📋 已複製帳單文字！揀 WhatsApp 家長後喺「說明文字」貼上即可', 4200);
         navigator.share({
@@ -2016,7 +2986,7 @@
       });
     }
 
-    /* Render Tab 3: Settings & Students */
+    /* Render Tab 4: Settings & Students */
     function renderSettings() {
       document.getElementById('pinSettingInput').value = state.settings.pinCode || '';
       document.getElementById('setOrgName').value = state.settings.orgName || '';
@@ -2034,20 +3004,25 @@
         return;
       }
 
-      listEl.innerHTML = state.students.map(stu => `
-        <div class="student-row">
-          <div>
-            <div class="student-name">${stu.name}</div>
-            <div class="student-meta">
-              預設 ${stu.defaultHours}hr・$${stu.defaultFee}${stu.parentPhone ? `・📞 ${stu.parentPhone}` : ''}${stu.siblingGroup ? `・合併組：${stu.siblingGroup}` : ''}
+      listEl.innerHTML = state.students.map(stu => {
+        const regText = (stu.regularDays && stu.regularDays.length > 0)
+          ? `・星期${stu.regularDays.map(d => WEEKDAYS_ZH[d]).join('/')}`
+          : '';
+        return `
+          <div class="student-row">
+            <div>
+              <div class="student-name">${stu.name}</div>
+              <div class="student-meta">
+                預設 ${stu.defaultHours}hr・$${stu.defaultFee}${regText}${stu.parentPhone ? `・📞 ${stu.parentPhone}` : ''}${stu.siblingGroup ? `・合併組：${stu.siblingGroup}` : ''}
+              </div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-outline btn-sm" onclick="openStudentModal('${stu.id}')">編輯</button>
+              <button class="btn btn-danger-outline btn-sm" onclick="deleteStudent('${stu.id}')">刪除</button>
             </div>
           </div>
-          <div style="display:flex; gap:6px;">
-            <button class="btn btn-outline btn-sm" onclick="openStudentModal('${stu.id}')">編輯</button>
-            <button class="btn btn-danger-outline btn-sm" onclick="deleteStudent('${stu.id}')">刪除</button>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     function savePinSetting() {
@@ -2076,6 +3051,27 @@
       showToast('已儲存收款與訊息設定');
     }
 
+    function syncStudentModalDaysUI() {
+      document.querySelectorAll('#stuRegularDaysPicker .wd-chip').forEach(btn => {
+        const d = Number(btn.getAttribute('data-day'));
+        btn.classList.toggle('active', modalStudentRegularDays.includes(d));
+      });
+    }
+
+    function toggleStudentModalDay(dayNum) {
+      if (modalStudentRegularDays.includes(dayNum)) {
+        modalStudentRegularDays = modalStudentRegularDays.filter(d => d !== dayNum);
+      } else {
+        modalStudentRegularDays.push(dayNum);
+      }
+      syncStudentModalDaysUI();
+    }
+
+    function setStudentModalDays(daysArr) {
+      modalStudentRegularDays = [...daysArr];
+      syncStudentModalDaysUI();
+    }
+
     function openStudentModal(stuId = null) {
       document.getElementById('editStudentId').value = stuId || '';
       if (stuId) {
@@ -2086,6 +3082,7 @@
         document.getElementById('stuFeeInput').value = String(stu.defaultFee || 150);
         document.getElementById('stuParentPhoneInput').value = stu.parentPhone || '';
         document.getElementById('stuSiblingInput').value = stu.siblingGroup || '';
+        modalStudentRegularDays = Array.isArray(stu.regularDays) ? [...stu.regularDays] : [];
       } else {
         document.getElementById('studentModalTitle').textContent = '新增學生';
         document.getElementById('stuNameInput').value = '';
@@ -2093,7 +3090,9 @@
         document.getElementById('stuFeeInput').value = '150';
         document.getElementById('stuParentPhoneInput').value = '';
         document.getElementById('stuSiblingInput').value = '';
+        modalStudentRegularDays = [];
       }
+      syncStudentModalDaysUI();
       document.getElementById('studentModal').classList.add('open');
     }
 
@@ -2104,6 +3103,7 @@
       const defaultFee = Number(document.getElementById('stuFeeInput').value) || 150;
       const parentPhone = document.getElementById('stuParentPhoneInput').value.trim();
       const siblingGroup = document.getElementById('stuSiblingInput').value.trim();
+      const regularDays = [...modalStudentRegularDays];
 
       if (!name) {
         showToast('請輸入學生姓名');
@@ -2118,6 +3118,7 @@
           stu.defaultFee = defaultFee;
           stu.parentPhone = parentPhone;
           stu.siblingGroup = siblingGroup;
+          stu.regularDays = regularDays;
         }
         showToast('已更新學生資料');
       } else {
@@ -2127,14 +3128,15 @@
           defaultHours,
           defaultFee,
           parentPhone,
-          siblingGroup
+          siblingGroup,
+          regularDays
         });
         showToast(`已新增學生：${name}`);
       }
 
       saveState();
       closeModal('studentModal');
-      renderSettings();
+      renderAll();
     }
 
     function deleteStudent(stuId) {
@@ -2143,7 +3145,7 @@
       if (!confirm(`確定將「${stu.name}」從名單刪除？（過往課堂點名紀錄會保留）`)) return;
       state.students = state.students.filter(s => s.id !== stuId);
       saveState();
-      renderSettings();
+      renderAll();
       showToast('已刪除學生');
     }
 
@@ -2151,12 +3153,14 @@
     function exportBackupJson() {
       const payload = {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '4.2-pwa-shell',
+        version: '4.3-pwa-shell',
         exportedAt: new Date().toISOString(),
         settings: state.settings,
         students: state.students,
         sessions: state.sessions,
-        paidStatus: state.paidStatus
+        paidStatus: state.paidStatus,
+        weekNotes: state.weekNotes,
+        weekNotified: state.weekNotified
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -2189,15 +3193,25 @@
           if (typeof state.settings.waMessageTemplate !== 'string' || !state.settings.waMessageTemplate.trim()) {
             state.settings.waMessageTemplate = DEFAULT_WA_TEMPLATE;
           }
-          state.students = data.students;
+          state.students = data.students.map(s => ({
+            ...s,
+            regularDays: Array.isArray(s.regularDays) ? s.regularDays : []
+          }));
           state.sessions = data.sessions.map(s => ({
             ...s,
-            month: s.month || (s.date ? s.date.slice(0, 7) : state.currentMonth)
+            month: s.month || (s.date ? s.date.slice(0, 7) : state.currentMonth),
+            startTime: s.startTime || '',
+            endTime: s.endTime || '',
+            note: s.note || ''
           }));
           state.paidStatus = data.paidStatus || {};
+          state.weekNotes = data.weekNotes || {};
+          state.weekNotified = data.weekNotified || {};
           if (state.sessions.length > 0) {
             const months = [...new Set(state.sessions.map(s => s.month))].sort();
             state.currentMonth = months[months.length - 1];
+            const latestDate = state.sessions.map(s => s.date).sort().pop();
+            if (latestDate) state.selectedWeekStart = getMondayOfDate(parseISODate(latestDate));
           }
           state.selectedSessionId = null;
           saveState();
@@ -2224,12 +3238,14 @@
       updateHeaderText();
       document.getElementById('currentMonthLabel').textContent = formatMonthTitle(state.currentMonth);
       renderAttendance();
+      renderWeeklySchedule();
       renderBilling();
       renderSettings();
     }
 
     // Initialize
     initLockCheck();
+    checkUrlCalendarImport();
     renderAll();
   </script>
 </body>
