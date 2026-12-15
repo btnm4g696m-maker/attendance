@@ -816,14 +816,16 @@
       background: #f8fafc;
     }
 
-    .info-callout {
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
+    .poll-box {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
       border-radius: 10px;
-      padding: 9px 11px;
-      font-size: 12px;
-      color: #1e3a8a;
-      line-height: 1.5;
+      padding: 10px 12px;
+      font-size: 13px;
+      color: #0c4a6e;
+      white-space: pre-wrap;
+      line-height: 1.55;
+      text-align: left;
     }
   </style>
 </head>
@@ -881,7 +883,7 @@
     </div>
   </main>
 
-  <!-- TAB 2: WEEKLY SCHEDULE, STUDIO PRESETS & SMART PARENT NOTIFIER -->
+  <!-- TAB 2: WEEKLY SCHEDULE, STUDIO PRESETS, WHATSAPP POLL & SMART PARENT NOTIFIER -->
   <main id="tab-schedule" class="container hidden">
     <!-- Week Selector & Quick Studio Add Card -->
     <div class="card">
@@ -931,7 +933,7 @@
         <input type="file" id="importIcsInput" accept=".ics,text/calendar" class="hidden" onchange="handleIcsFileImport(event)" />
       </div>
       <div style="font-size:11.5px; color:var(--text-muted); margin-top:6px; line-height:1.45;">
-        先複製日曆／康體通確認文字（或行「複製日曆捷徑」），再撳上方綠色掣即可直接寫入本 App 並自動合併連場。
+        先複製日曆／康體通確認文字（或行「同步 JTI 體育館場地」捷徑），再撳上方綠色掣即可直接寫入本 App 並自動合併連場。
       </div>
       <div id="calendarImportPanel" class="hidden" style="margin-top:9px; border-top:1px solid var(--border); padding-top:9px;">
         <textarea id="smartImportTextarea" class="form-input" rows="3" style="font-size:13px; margin-bottom:8px;" placeholder="貼上訂場文字（支援多行康體通確認文字或日曆行程），例如：&#10;18/12/2026 18:00-19:00 屏山天水圍體育館&#10;18/12/2026 19:00-20:00 屏山天水圍體育館"></textarea>
@@ -939,20 +941,21 @@
       </div>
     </div>
 
-    <!-- Custom Multi-Day Picker (Quick Broadcast / Ad-hoc Combination) -->
+    <!-- Custom Multi-Day Picker & WhatsApp Poll Generator -->
     <div class="card">
       <div class="card-title" style="margin-bottom:6px;">
-        <span>✨ 自選日子快速生成（適合群組 / 臨時組合）</span>
+        <span>✨ 自選日子快速生成（群組通知 / WhatsApp 投票）</span>
       </div>
       <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">
-        點選要通知嘅日子，即時生成「今個星期練習」格式：
+        點選要通知或開放投票嘅日子，即時生成「今個星期練習」及 WhatsApp 投票選項：
       </div>
       <div id="customWeekDayPills" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;"></div>
       <div id="customSchedulePreview" class="template-preview-box" style="margin-bottom:9px;"></div>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
-        <button class="btn btn-outline" onclick="copyCustomScheduleMessage()">📋 複製此段文字</button>
-        <button class="btn btn-whatsapp" onclick="sendCustomScheduleWhatsApp()">💬 經 WhatsApp 發送</button>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-bottom:8px;">
+        <button class="btn btn-outline" onclick="copyCustomScheduleMessage()">📋 複製通知文字</button>
+        <button class="btn btn-whatsapp" onclick="sendCustomScheduleWhatsApp()">💬 發送練習通知</button>
       </div>
+      <button class="btn btn-calendar btn-block" onclick="copyWhatsAppPollOptions()">📊 複製 WhatsApp 投票選項（自動分行）</button>
     </div>
 
     <!-- Per-Student / Parent Smart Filtered Notifier -->
@@ -1112,6 +1115,38 @@
       <span>學生與設定</span>
     </button>
   </nav>
+
+  <!-- Modal: WhatsApp Poll Helper -->
+  <div id="pollHelperModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="modal-title">📊 WhatsApp 投票快速貼上助手</div>
+        <button class="close-btn" onclick="closeModal('pollHelperModal')">✕</button>
+      </div>
+      <div style="font-size:12.5px; color:#0f172a; line-height:1.55; margin-bottom:10px;">
+        ✅ <b>以下「投票選項」已自動複製到剪貼簿！</b><br/>
+        打開 WhatsApp 群組按 <b>「＋ ➔ 投票」</b>，先輸入問題，再喺第一個<b>「選項」</b>按「貼上」即會自動拆成多行選項：
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <label class="form-label" style="margin:0;">建議投票問題：</label>
+          <button type="button" class="btn btn-outline btn-xs" onclick="copyPollQuestionOnly()">📋 複製問題</button>
+        </div>
+        <div id="pollQuestionPreview" class="poll-box" style="font-weight:700;"></div>
+      </div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <label class="form-label" style="margin:0;">投票選項（已複製，可直接貼入選項格）：</label>
+          <button type="button" class="btn btn-outline btn-xs" onclick="copyPollOptionsOnly()">📊 再複製選項</button>
+        </div>
+        <div id="pollOptionsPreview" class="poll-box"></div>
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('pollHelperModal')">完成關閉</button>
+        <button type="button" class="btn btn-whatsapp" onclick="openWhatsAppAppOnly()">💬 打開 WhatsApp</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Modal: Manage Studio Presets -->
   <div id="studioPresetModal" class="modal-backdrop">
@@ -1423,7 +1458,7 @@
     function createEmptyState() {
       return {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '4.6-standalone-clean',
+        version: '4.7-standalone-poll',
         settings: {
           orgName: 'JTI',
           regionLabel: '屯門/天水圍',
@@ -1497,7 +1532,7 @@
     function saveState() {
       const toSave = {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '4.6-standalone-clean',
+        version: '4.7-standalone-poll',
         settings: state.settings,
         studioPresets: state.studioPresets,
         students: state.students,
@@ -2209,7 +2244,7 @@
     }
 
     /* =====================================================================
-       TAB 2: WEEKLY SCHEDULE, STUDIO PRESETS & SMART PARENT NOTIFIER
+       TAB 2: WEEKLY SCHEDULE, STUDIO PRESETS, WHATSAPP POLL & SMART NOTIFIER
        ===================================================================== */
     function getWeekSessions(mondayStr) {
       const start = parseISODate(mondayStr);
@@ -2371,6 +2406,59 @@
     function sendCustomScheduleWhatsApp() {
       const text = document.getElementById('customSchedulePreview').textContent;
       openWhatsAppWithText(text, '');
+    }
+
+    /* WhatsApp Poll Helper (Option A) */
+    function buildWhatsAppPollData() {
+      const wkStart = state.selectedWeekStart || getMondayOfDate(new Date());
+      const weekSessions = getWeekSessions(wkStart);
+      const chosen = weekSessions.filter(s => customSelectedSessionIds.has(s.id));
+      const startDt = parseISODate(wkStart);
+      const endDt = new Date(startDt);
+      endDt.setDate(startDt.getDate() + 6);
+      const org = state.settings.orgName || 'JTI';
+      const question = `${org} 本週練習出席登記（${startDt.getMonth() + 1}/${startDt.getDate()}-${endDt.getMonth() + 1}/${endDt.getDate()}，可多選）：`;
+
+      const optionLines = chosen.map(ses => {
+        const dt = parseISODate(ses.date);
+        const dayNum = dt.getDate();
+        const monthNum = dt.getMonth() + 1;
+        const wd = WEEKDAYS_ZH[dt.getDay()];
+        const venueText = ses.venue || '待定場地';
+        const timeText = formatTimeRangeCompact(ses.startTime, ses.endTime);
+        return `${dayNum}/${monthNum}（${wd}）${venueText}${timeText ? ' ' + timeText : ''}`;
+      });
+      optionLines.push('本週請假 / 暫不出席');
+
+      return {
+        question,
+        optionsText: optionLines.join('\n')
+      };
+    }
+
+    function copyWhatsAppPollOptions() {
+      const { question, optionsText } = buildWhatsAppPollData();
+      copyTextToClipboardFirst(optionsText);
+      document.getElementById('pollQuestionPreview').textContent = question;
+      document.getElementById('pollOptionsPreview').textContent = optionsText;
+      document.getElementById('pollHelperModal').classList.add('open');
+      showToast('📊 已複製投票選項！貼入 WhatsApp 選項格即自動分行', 3200);
+    }
+
+    function copyPollQuestionOnly() {
+      const q = document.getElementById('pollQuestionPreview').textContent;
+      copyTextToClipboardFirst(q);
+      showToast('📋 已複製投票問題！');
+    }
+
+    function copyPollOptionsOnly() {
+      const opts = document.getElementById('pollOptionsPreview').textContent;
+      copyTextToClipboardFirst(opts);
+      showToast('📊 已重新複製投票選項（自動分行）！');
+    }
+
+    function openWhatsAppAppOnly() {
+      window.open('https://api.whatsapp.com/send', '_blank');
     }
 
     /* Per-Parent / Student Filtered List */
@@ -2630,7 +2718,6 @@
         }
       } catch (e) {}
 
-      // Fallback: open manual paste box and focus so user taps Paste
       const panel = document.getElementById('calendarImportPanel');
       const btn = document.getElementById('toggleCalImportBtn');
       panel.classList.remove('hidden');
@@ -2802,7 +2889,6 @@
       const touchedIds = new Set();
       let hasChanges = false;
 
-      // Support both single-line entries AND multi-line SmartPLAY confirmation blocks
       let contextDate = '';
       let contextVenue = '';
       let parsedEntries = [];
@@ -2837,7 +2923,6 @@
             venue: finalVenue
           });
         } else if (!dFound && tFound.startTime && contextDate) {
-          // Multi-line block where time is on its own line below date/venue
           parsedEntries.push({
             date: contextDate,
             startTime: tFound.startTime,
@@ -3360,7 +3445,7 @@
         .replace(/>/g, '&gt;');
     }
 
-    /* Method A: Sync Copy Text FIRST + Native Share Receipt Image */
+    /* Sync Copy Text FIRST + Native Share Receipt Image */
     function shareWhatsAppBill(encodedKey) {
       const key = decodeURIComponent(encodedKey);
       const bills = computeMonthlyBills();
@@ -3635,7 +3720,7 @@
     function exportBackupJson() {
       const payload = {
         app: 'JTI_COACH_CLEAN_SHELL',
-        version: '4.6-standalone-clean',
+        version: '4.7-standalone-poll',
         exportedAt: new Date().toISOString(),
         settings: state.settings,
         studioPresets: state.studioPresets,
