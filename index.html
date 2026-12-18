@@ -35,6 +35,23 @@
     .animate-fade-in {
       animation: fadeIn 0.18s ease-out forwards;
     }
+    /* 修復 iOS Safari 日期及月份選擇欄凸出彈窗邊界問題 */
+    input[type="date"],
+    input[type="month"] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      min-height: 44px;
+      background-color: #FFFFFF;
+    }
+    input[type="date"]::-webkit-date-and-time-value,
+    input[type="month"]::-webkit-date-and-time-value {
+      text-align: left;
+    }
   </style>
 </head>
 <body class="text-slate-800 antialiased select-none">
@@ -174,7 +191,7 @@
 
   <!-- 彈出視窗容器 -->
   <div id="modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
-    <div id="modal-content" class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto animate-fade-in">
+    <div id="modal-content" class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto overflow-x-hidden animate-fade-in">
       <!-- 動態彈窗內容 -->
     </div>
   </div>
@@ -389,9 +406,196 @@
 
     /**
      * =========================================================================
-     * 3. 學生群組、補堂餘額、套票餘額與收款狀態輔助函式
+     * 2.5 天水圍區／屯門區體育館預設清單與兄弟姊妹關係選項（純公開資料）
      * =========================================================================
      */
+    const VENUE_PRESETS = [
+      {
+        district: '天水圍區體育館',
+        items: [
+          { name: '天水圍體育館', short: '天水圍體育館', aliases: ['天水圍體育館', 'Tin Shui Wai Sports Centre'] },
+          { name: '天瑞體育館', short: '天瑞體育館', aliases: ['天瑞體育館', 'Tin Shui Sports Centre'] },
+          { name: '天暉路體育館', short: '天暉路體育館', aliases: ['天水圍天暉路體育館', '天暉路體育館', 'Tin Fai Road Sports Centre'] },
+          { name: '屏山天水圍體育館', short: '屏山天水圍體育館', aliases: ['屏山天水圍體育館', 'Ping Shan Tin Shui Wai Sports Centre'] }
+        ]
+      },
+      {
+        district: '屯門區體育館',
+        items: [
+          { name: '兆麟體育館', short: '兆麟體育館', aliases: ['兆麟體育館', 'Siu Lun Sports Centre'] },
+          { name: '友愛體育館', short: '友愛體育館', aliases: ['友愛體育館', 'Yau Oi Sports Centre'] },
+          { name: '大興體育館', short: '大興體育館', aliases: ['大興體育館', 'Tai Hing Sports Centre'] },
+          { name: '良田體育館', short: '良田體育館', aliases: ['良田體育館', 'Leung Tin Sports Centre'] },
+          { name: '賽馬會屯門蝴蝶灣體育館', short: '蝴蝶灣體育館', aliases: ['賽馬會屯門蝴蝶灣體育館', '屯門蝴蝶灣體育館', '蝴蝶灣體育館', 'Jockey Club Tuen Mun Butterfly Beach Sports Centre', 'Butterfly Beach Sports Centre'] }
+        ]
+      },
+      {
+        district: '其他常用',
+        items: [
+          { name: '體育館', short: '體育館', aliases: [] },
+          { name: 'Studio', short: 'Studio', aliases: [] },
+          { name: '戶外場', short: '戶外場', aliases: [] }
+        ]
+      }
+    ];
+
+    const FLAT_VENUE_ITEMS = VENUE_PRESETS.reduce((acc, g) => acc.concat(g.items), []);
+    const SIBLING_RELATION_OPTIONS = ['兄弟', '姊妹', '兄妹', '姊弟', '家人'];
+
+    function getShortVenueName(label) {
+      const clean = String(label || '').trim();
+      const hit = FLAT_VENUE_ITEMS.find(v => v.name === clean);
+      return hit ? hit.short : clean;
+    }
+
+    function matchVenueFromText(text) {
+      const raw = String(text || '');
+      if (!raw.trim()) return '';
+      const lower = raw.toLowerCase();
+
+      // 優先比對較長全名，避免「屏山天水圍體育館」誤配為「天水圍體育館」
+      const candidates = [];
+      FLAT_VENUE_ITEMS.forEach(item => {
+        item.aliases.forEach(al => {
+          candidates.push({ alias: al, name: item.name });
+        });
+      });
+      candidates.sort((a, b) => b.alias.length - a.alias.length);
+
+      for (const c of candidates) {
+        if (lower.includes(c.alias.toLowerCase())) return c.name;
+      }
+
+      // 若為其他康文署場地名稱，則擷取關鍵字作為備用
+      const genericMatch = raw.match(/[\u4e00-\u9fa5A-Za-z0-9（）()]{2,18}(?:體育館|康體大樓|運動場)/);
+      if (genericMatch) return genericMatch[0].trim();
+      return '';
+    }
+
+    function renderVenuePickerHtml(prefix, currentValue) {
+      const current = String(currentValue || '').trim();
+      const sectionsHtml = VENUE_PRESETS.map(group => {
+        const btns = group.items.map(item => {
+          const idx = FLAT_VENUE_ITEMS.indexOf(item);
+          const isActive = current === item.name;
+          return `
+            <button type="button" data-venue-name="${escapeHtml(item.name)}" onclick="selectVenueOptionByIdx('${prefix}', ${idx})"
+              class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 ${
+                isActive
+                  ? 'bg-orange-600 text-white border-orange-600 shadow-sm'
+                  : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+              }">
+              ${escapeHtml(item.short)}
+            </button>
+          `;
+        }).join('');
+        return `
+          <div>
+            <div class="text-[10px] font-extrabold text-slate-500 mb-1">${escapeHtml(group.district)}</div>
+            <div class="flex flex-wrap gap-1.5">${btns}</div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="space-y-2.5" data-venue-picker="${prefix}">
+          ${sectionsHtml}
+          <div class="pt-1">
+            <label class="block text-[10px] font-bold text-slate-500 mb-1">已選場地（點選上方即填，亦可自行補充備註如「主場／2號場」）</label>
+            <input type="text" id="${prefix}-label" value="${escapeHtml(current)}"
+              oninput="onVenueInputManual('${prefix}', this.value)"
+              placeholder="點選上方體育館或手動輸入場地"
+              class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold focus:outline-none focus:border-orange-500" />
+          </div>
+        </div>
+      `;
+    }
+
+    function selectVenueOptionByIdx(prefix, idx) {
+      const item = FLAT_VENUE_ITEMS[idx];
+      if (!item) return;
+      const inp = document.getElementById(`${prefix}-label`);
+      if (inp) inp.value = item.name;
+      syncVenuePickerHighlight(prefix, item.name);
+      if (prefix === 'batch') updateBatchPreview();
+    }
+
+    function onVenueInputManual(prefix, val) {
+      syncVenuePickerHighlight(prefix, String(val || '').trim());
+      if (prefix === 'batch') updateBatchPreview();
+    }
+
+    function syncVenuePickerHighlight(prefix, currentVal) {
+      const wrap = document.querySelector(`[data-venue-picker="${prefix}"]`);
+      if (!wrap) return;
+      wrap.querySelectorAll('button[data-venue-name]').forEach(btn => {
+        const isActive = btn.dataset.venueName === currentVal;
+        btn.className = `px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 ${
+          isActive
+            ? 'bg-orange-600 text-white border-orange-600 shadow-sm'
+            : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+        }`;
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 3. 學生群組、兄弟姊妹關係、補堂餘額、套票餘額與收款狀態輔助函式
+     * =========================================================================
+     */
+    function getSiblingRelationLabel(groupName) {
+      const meta = (state.settings && state.settings.siblingMeta) || {};
+      return meta[groupName] || '兄弟姊妹';
+    }
+
+    function getAllSiblingGroupsInfo() {
+      const map = {};
+      state.students.forEach(stu => {
+        const g = String(stu.siblingGroup || '').trim();
+        if (!g) return;
+        if (!map[g]) {
+          map[g] = {
+            groupName: g,
+            relation: getSiblingRelationLabel(g),
+            members: []
+          };
+        }
+        map[g].members.push(stu);
+      });
+      return Object.values(map).sort((a, b) => b.members.length - a.members.length || a.groupName.localeCompare(b.groupName, 'zh-HK'));
+    }
+
+    function getSiblingGroupDisplayText(info) {
+      if (!info) return '';
+      return info.members.map(m => m.name).join('、');
+    }
+
+    function generateFamilyGroupId() {
+      return `fam_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+    }
+
+    function cleanupSingletonSiblingGroups() {
+      const counts = {};
+      state.students.forEach(s => {
+        const g = String(s.siblingGroup || '').trim();
+        if (g) counts[g] = (counts[g] || 0) + 1;
+      });
+      state.students.forEach(s => {
+        const g = String(s.siblingGroup || '').trim();
+        // 自動清理因解除／刪除後只剩 1 人嘅自動家庭群組
+        if (g && counts[g] < 2 && g.startsWith('fam_')) {
+          s.siblingGroup = '';
+        }
+      });
+      if (state.settings && state.settings.siblingMeta) {
+        Object.keys(state.settings.siblingMeta).forEach(g => {
+          if (!counts[g] || (counts[g] < 2 && g.startsWith('fam_'))) {
+            delete state.settings.siblingMeta[g];
+          }
+        });
+      }
+    }
+
     function getStudentGroups(stu) {
       if (!stu) return [];
       if (Array.isArray(stu.groups)) {
@@ -498,6 +702,7 @@
           mergeSiblings: true,
           pricingTiers: deepClone(DEFAULT_PRICING_TIERS),
           groups: [],
+          siblingMeta: {},
           receiptOptions: {
             showMonth: true,
             showClassCount: true,
@@ -541,6 +746,7 @@
         id: String(ses.id),
         month: monthStr,
         date: dateStr,
+        timeSlot: String(ses.timeSlot || '').trim(),
         label: String(ses.label || ses.venue || '體育館'),
         groupTag: String(ses.groupTag || '').trim(),
         records: ses.records && typeof ses.records === 'object' ? deepClone(ses.records) : {}
@@ -598,6 +804,7 @@
                   ? pSet.pricingTiers
                   : deepClone(DEFAULT_PRICING_TIERS),
                 groups: Array.isArray(pSet.groups) ? pSet.groups : [],
+                siblingMeta: (pSet.siblingMeta && typeof pSet.siblingMeta === 'object') ? deepClone(pSet.siblingMeta) : {},
                 receiptOptions: {
                   ...state.settings.receiptOptions,
                   ...(pSet.receiptOptions || {})
@@ -907,6 +1114,7 @@
           ? importedSettings.pricingTiers
           : deepClone(DEFAULT_PRICING_TIERS),
         groups: Array.isArray(importedSettings.groups) ? importedSettings.groups : [],
+        siblingMeta: (importedSettings.siblingMeta && typeof importedSettings.siblingMeta === 'object') ? deepClone(importedSettings.siblingMeta) : {},
         receiptOptions: {
           showMonth: true,
           showClassCount: true,
@@ -1212,13 +1420,13 @@
                 : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
             }">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-extrabold whitespace-nowrap">${formatShortDate(ses.date)} ${escapeHtml(ses.label || '')}</span>
+              <span class="text-xs font-extrabold whitespace-nowrap">${formatShortDate(ses.date)} ${escapeHtml(getShortVenueName(ses.label || ''))}</span>
               <span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
                 isSelected ? 'bg-orange-500 text-white' : 'bg-slate-100 text-slate-600'
               }">${presentCount}人</span>
             </div>
             <div class="flex items-center justify-between gap-1.5 mt-0.5">
-              <span class="text-[11px] font-bold ${isSelected ? 'text-amber-300' : 'text-slate-400'}">$${sesFee.toLocaleString()}</span>
+              <span class="text-[11px] font-bold ${isSelected ? 'text-amber-300' : 'text-slate-400'}">$${sesFee.toLocaleString()}${ses.timeSlot ? ` · ${escapeHtml(ses.timeSlot)}` : ''}</span>
               <div class="flex items-center gap-1">
                 ${ses.groupTag ? `<span class="text-[9px] font-bold px-1 py-0.5 rounded ${isSelected ? 'bg-white/15 text-slate-200' : 'bg-slate-100 text-slate-500'}">${escapeHtml(ses.groupTag)}</span>` : ''}
                 ${leaveCount > 0 ? `<span class="text-[10px] font-bold px-1.5 rounded ${isSelected ? 'bg-rose-500/30 text-rose-200' : 'bg-rose-50 text-rose-600'}">${leaveCount}假</span>` : ''}
@@ -1463,7 +1671,7 @@
         scopedUnmarked,
         summaryHtml: `
           <span class="text-xs font-black text-slate-800 bg-slate-100 px-2.5 py-1 rounded-lg">
-            📅 ${currentSession.date} • ${escapeHtml(currentSession.label || '體育館')}${currentSession.groupTag ? ` · ${escapeHtml(currentSession.groupTag)}` : ''}
+            📅 ${currentSession.date}${currentSession.timeSlot ? ` ${escapeHtml(currentSession.timeSlot)}` : ''} • ${escapeHtml(currentSession.label || '體育館')}${currentSession.groupTag ? ` · ${escapeHtml(currentSession.groupTag)}` : ''}
           </span>
           <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
             ${presentCount}出席${leaveCount > 0 ? ` · ${leaveCount}請假` : ''} · ${totalHours}hr · $${sessionFee.toLocaleString()}
@@ -1980,7 +2188,7 @@
 
     /**
      * =========================================================================
-     * 11. 新增課堂（支援單堂／自動批次建立整月固定班）與編輯／刪除課堂
+     * 11. 新增課堂（單堂／批次整月／康體通貼上或 .ics 匯入）與編輯／刪除課堂
      * =========================================================================
      */
     function openAddSessionModal(mode = 'single') {
@@ -1999,27 +2207,29 @@
           <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
         </div>
 
-        <div class="grid grid-cols-2 bg-slate-100 rounded-2xl p-1 mb-4 text-xs font-bold">
+        <div class="grid grid-cols-3 bg-slate-100 rounded-2xl p-1 mb-4 text-[11px] font-bold gap-0.5">
           <button id="ses-tab-single" onclick="switchSessionModalTab('single')" class="py-2 rounded-xl transition ${mode === 'single' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">新增單堂</button>
-          <button id="ses-tab-batch" onclick="switchSessionModalTab('batch')" class="py-2 rounded-xl transition ${mode === 'batch' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">批次建立整月</button>
+          <button id="ses-tab-batch" onclick="switchSessionModalTab('batch')" class="py-2 rounded-xl transition ${mode === 'batch' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">批次整月</button>
+          <button id="ses-tab-smartplay" onclick="switchSessionModalTab('smartplay')" class="py-2 rounded-xl transition ${mode === 'smartplay' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}">康體通匯入</button>
         </div>
 
         <!-- 單堂表單 -->
         <div id="ses-panel-single" class="space-y-3.5 ${mode === 'single' ? '' : 'hidden'}">
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1.5">上課日期</label>
-            <input type="date" id="modal-session-date" value="${defaultDate}"
-              class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-orange-500" />
+          <div class="grid grid-cols-1 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1.5">上課日期</label>
+              <input type="date" id="modal-session-date" value="${defaultDate}"
+                class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-orange-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">上課時間（選填）</label>
+              <input type="text" id="modal-session-time" placeholder="例如：18:00-20:00"
+                class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-medium focus:outline-none focus:border-orange-500" />
+            </div>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1.5">場地 / 備註</label>
-            <input type="text" id="modal-session-label" value="體育館" placeholder="例如：體育館、Studio"
-              class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-orange-500" />
-            <div class="flex gap-2 mt-2 flex-wrap">
-              <button type="button" onclick="document.getElementById('modal-session-label').value='體育館'" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-lg">體育館</button>
-              <button type="button" onclick="document.getElementById('modal-session-label').value='Studio'" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-lg">Studio</button>
-              <button type="button" onclick="document.getElementById('modal-session-label').value='戶外場'" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-lg">戶外場</button>
-            </div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">選擇體育館／場地</label>
+            ${renderVenuePickerHtml('modal-session', '天水圍體育館')}
           </div>
           ${groups.length > 0 ? `
             <div>
@@ -2036,10 +2246,17 @@
 
         <!-- 批次建立整月課堂表單 -->
         <div id="ses-panel-batch" class="space-y-3.5 ${mode === 'batch' ? '' : 'hidden'}">
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1.5">目標月份</label>
-            <input type="month" id="batch-month" value="${state.currentMonth}" onchange="updateBatchPreview()"
-              class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-orange-500" />
+          <div class="grid grid-cols-1 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1.5">目標月份</label>
+              <input type="month" id="batch-month" value="${state.currentMonth}" onchange="updateBatchPreview()"
+                class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-orange-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">固定時間（選填）</label>
+              <input type="text" id="batch-time" placeholder="例如：19:00-21:00" oninput="updateBatchPreview()"
+                class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-medium focus:outline-none focus:border-orange-500" />
+            </div>
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1.5">選擇逢星期幾（可多選）</label>
@@ -2058,9 +2275,8 @@
             </div>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1.5">場地 / 備註</label>
-            <input type="text" id="batch-label" value="體育館" oninput="updateBatchPreview()"
-              class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-orange-500" />
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">選擇體育館／場地</label>
+            ${renderVenuePickerHtml('batch', '天水圍體育館')}
           </div>
           ${groups.length > 0 ? `
             <div>
@@ -2075,28 +2291,75 @@
             一鍵建立課堂
           </button>
         </div>
+
+        <!-- 康體通 (SmartPLAY) 本機離線貼上 / .ics 匯入表單 -->
+        <div id="ses-panel-smartplay" class="space-y-3 ${mode === 'smartplay' ? '' : 'hidden'}">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-[11px] text-emerald-900 leading-relaxed">
+            <strong>🔒 100% 本機離線解析：</strong>因為本 App 為私隱安全靜態網頁，唔會直接登入你嘅康體通帳號。你可以將 SmartPLAY 確認短訊／電郵／「我的預訂」文字貼上落下面，或者匯入 <code class="font-bold">.ics</code> 日曆檔，系統會自動識別<strong>日期、時間及天水圍／屯門體育館</strong>並一鍵轉成課堂！
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">貼上康體通預訂內容（支援一次過多場）</label>
+            <textarea id="sp-raw-text" rows="5"
+              placeholder="例子（直接貼上短訊或電郵即可）：&#10;2026年12月20日 18:00-20:00 天暉路體育館&#10;2026/12/22 19:00-21:00 兆麟體育館&#10;或分段格式：&#10;場地：賽馬會屯門蝴蝶灣體育館&#10;日期：2026-12-26&#10;時間：10:00 - 12:00"
+              class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-2xl p-3 text-xs font-medium leading-relaxed focus:outline-none focus:border-orange-500"></textarea>
+          </div>
+
+          ${groups.length > 0 ? `
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">匯入後套用班別（選填）</label>
+              <select id="sp-group" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold bg-white">
+                ${groupOptionsHtml}
+              </select>
+            </div>
+          ` : ''}
+
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="parseSmartPlayInput()"
+              class="py-2.5 px-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition">
+              解析貼上內容
+            </button>
+            <button type="button" onclick="document.getElementById('sp-ics-input').click()"
+              class="py-2.5 px-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold text-xs transition">
+              匯入 .ics 日曆檔
+            </button>
+            <input type="file" id="sp-ics-input" accept=".ics,text/calendar" onchange="handleSmartPlayICS(event)" class="hidden" />
+          </div>
+
+          <div id="sp-preview-container" class="space-y-2 hidden">
+            <div class="flex items-center justify-between text-xs">
+              <span id="sp-preview-count" class="font-black text-slate-800">識別結果</span>
+              <button type="button" onclick="toggleAllSmartPlayItems(true)" class="text-[11px] font-bold text-orange-600">全選新場次</button>
+            </div>
+            <div id="sp-preview-list" class="space-y-2 max-h-60 overflow-y-auto pr-0.5"></div>
+            <button type="button" onclick="importParsedSmartPlaySessions()"
+              class="w-full bg-orange-600 hover:bg-orange-700 text-white font-black py-3 rounded-2xl text-sm shadow-lg shadow-orange-500/20 transition">
+              一鍵匯入已選場次
+            </button>
+          </div>
+        </div>
       `);
+      window._parsedSmartPlayItems = [];
       updateBatchPreview();
     }
 
     function switchSessionModalTab(mode) {
-      const sTab = document.getElementById('ses-tab-single');
-      const bTab = document.getElementById('ses-tab-batch');
-      const sPan = document.getElementById('ses-panel-single');
-      const bPan = document.getElementById('ses-panel-batch');
-      if (!sTab || !bTab) return;
-      if (mode === 'single') {
-        sTab.className = 'py-2 rounded-xl transition bg-white text-slate-900 shadow-sm';
-        bTab.className = 'py-2 rounded-xl transition text-slate-500';
-        sPan.classList.remove('hidden');
-        bPan.classList.add('hidden');
-      } else {
-        bTab.className = 'py-2 rounded-xl transition bg-white text-slate-900 shadow-sm';
-        sTab.className = 'py-2 rounded-xl transition text-slate-500';
-        bPan.classList.remove('hidden');
-        sPan.classList.add('hidden');
-        updateBatchPreview();
-      }
+      const tabs = {
+        single: { btn: document.getElementById('ses-tab-single'), pan: document.getElementById('ses-panel-single') },
+        batch: { btn: document.getElementById('ses-tab-batch'), pan: document.getElementById('ses-panel-batch') },
+        smartplay: { btn: document.getElementById('ses-tab-smartplay'), pan: document.getElementById('ses-panel-smartplay') }
+      };
+      Object.entries(tabs).forEach(([k, obj]) => {
+        if (!obj.btn || !obj.pan) return;
+        if (k === mode) {
+          obj.btn.className = 'py-2 rounded-xl transition bg-white text-slate-900 shadow-sm';
+          obj.pan.classList.remove('hidden');
+        } else {
+          obj.btn.className = 'py-2 rounded-xl transition text-slate-500';
+          obj.pan.classList.add('hidden');
+        }
+      });
+      if (mode === 'batch') updateBatchPreview();
     }
 
     function toggleBatchWeekday(btn) {
@@ -2112,12 +2375,14 @@
     function computeBatchDates() {
       const monthEl = document.getElementById('batch-month');
       const labelEl = document.getElementById('batch-label');
+      const timeEl = document.getElementById('batch-time');
       const groupEl = document.getElementById('batch-group');
       if (!monthEl) return { toCreate: [], skipped: [] };
 
       const monthVal = monthEl.value;
       if (!/^\d{4}-\d{2}$/.test(monthVal)) return { toCreate: [], skipped: [] };
       const labelVal = (labelEl && labelEl.value.trim()) || '體育館';
+      const timeVal = (timeEl && timeEl.value.trim()) || '';
       const groupVal = groupEl ? groupEl.value.trim() : '';
 
       const selectedDays = Array.from(document.querySelectorAll('#batch-weekdays button.bg-orange-600'))
@@ -2133,11 +2398,16 @@
         const dt = new Date(year, month - 1, d);
         if (selectedDays.includes(dt.getDay())) {
           const dateStr = `${monthVal}-${String(d).padStart(2, '0')}`;
-          const exists = state.sessions.some(s => s.date === dateStr && (s.label || '體育館') === labelVal && (s.groupTag || '') === groupVal);
+          const exists = state.sessions.some(s =>
+            s.date === dateStr &&
+            (s.label || '體育館') === labelVal &&
+            (s.groupTag || '') === groupVal &&
+            (s.timeSlot || '') === timeVal
+          );
           if (exists) {
             skipped.push(`${formatShortDate(dateStr)}(${dayNames[dt.getDay()]})`);
           } else {
-            toCreate.push({ date: dateStr, short: `${formatShortDate(dateStr)}(${dayNames[dt.getDay()]})`, month: monthVal, label: labelVal, groupTag: groupVal });
+            toCreate.push({ date: dateStr, short: `${formatShortDate(dateStr)}(${dayNames[dt.getDay()]})`, month: monthVal, label: labelVal, timeSlot: timeVal, groupTag: groupVal });
           }
         }
       }
@@ -2177,6 +2447,7 @@
           id,
           month: item.month,
           date: item.date,
+          timeSlot: item.timeSlot,
           label: item.label,
           groupTag: item.groupTag,
           records: {}
@@ -2192,8 +2463,341 @@
       renderApp();
     }
 
+    /**
+     * 康體通 (SmartPLAY) 文字及 .ics 離線解析邏輯
+     */
+    function extractDateFromLine(line) {
+      const s = String(line || '');
+      let m = s.match(/(\d{4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})\s*日?/);
+      if (m) {
+        const y = parseInt(m[1], 10);
+        const mo = parseInt(m[2], 10);
+        const d = parseInt(m[3], 10);
+        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+          return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+      }
+      m = s.match(/(?<!\d)(\d{1,2})\s*[/\-]\s*(\d{1,2})\s*[/\-]\s*(\d{4})(?!\d)/);
+      if (m) {
+        const d = parseInt(m[1], 10);
+        const mo = parseInt(m[2], 10);
+        const y = parseInt(m[3], 10);
+        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+          return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+      }
+      m = s.match(/(?<!\d)(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+      if (m) {
+        const y = parseInt(state.currentMonth.slice(0, 4), 10) || new Date().getFullYear();
+        const mo = parseInt(m[1], 10);
+        const d = parseInt(m[2], 10);
+        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+          return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+      }
+      return '';
+    }
+
+    function extractTimeSlotFromLine(line) {
+      const s = String(line || '');
+      let m = s.match(/(\d{1,2}:\d{2})\s*(?:-|–|—|~|至|to)\s*(\d{1,2}:\d{2})/i);
+      if (m) {
+        const fmt = t => t.split(':').map(x => String(parseInt(x, 10)).padStart(2, '0')).join(':');
+        return `${fmt(m[1])}-${fmt(m[2])}`;
+      }
+      m = s.match(/(上午|下午|晚上)?\s*(\d{1,2})\s*時\s*(\d{1,2})?分?\s*(?:至|-|–|~)\s*(上午|下午|晚上)?\s*(\d{1,2})\s*時\s*(\d{1,2})?分?/);
+      if (m) {
+        const to24 = (period, hStr, minStr) => {
+          let h = parseInt(hStr, 10);
+          const min = minStr ? parseInt(minStr, 10) : 0;
+          if ((period === '下午' || period === '晚上') && h < 12) h += 12;
+          if (period === '上午' && h === 12) h = 0;
+          return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+        };
+        const p1 = m[1] || m[4] || '';
+        const p2 = m[4] || m[1] || '';
+        return `${to24(p1, m[2], m[3])}-${to24(p2, m[5], m[6])}`;
+      }
+      return '';
+    }
+
+    function parseSmartPlayText(rawText) {
+      const lines = String(rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const rawItems = [];
+      let pendingDate = '';
+      let pendingTime = '';
+      let pendingVenue = '';
+      let distanceSinceDate = 0;
+      let distanceSinceVenue = 0;
+
+      const flushPending = () => {
+        if (pendingDate) {
+          rawItems.push({ date: pendingDate, timeSlot: pendingTime, label: pendingVenue || '體育館' });
+          pendingDate = '';
+          pendingTime = '';
+          pendingVenue = '';
+          distanceSinceDate = 0;
+          distanceSinceVenue = 0;
+        }
+      };
+
+      lines.forEach(line => {
+        const dt = extractDateFromLine(line);
+        const tm = extractTimeSlotFromLine(line);
+        const vn = matchVenueFromText(line);
+
+        if (dt && vn) {
+          if (pendingDate && pendingDate !== dt) flushPending();
+          rawItems.push({ date: dt, timeSlot: tm || pendingTime, label: vn });
+          pendingDate = '';
+          pendingTime = '';
+          pendingVenue = '';
+          distanceSinceDate = 0;
+          distanceSinceVenue = 0;
+          return;
+        }
+
+        if (dt) {
+          if (pendingDate) flushPending();
+          pendingDate = dt;
+          if (tm) pendingTime = tm;
+          distanceSinceDate = 0;
+          if (pendingVenue && distanceSinceVenue <= 3) {
+            flushPending();
+          }
+          return;
+        }
+
+        if (vn) {
+          if (pendingDate && distanceSinceDate <= 3) {
+            pendingVenue = vn;
+            if (tm) pendingTime = tm;
+            flushPending();
+          } else {
+            pendingVenue = vn;
+            if (tm) pendingTime = tm;
+            distanceSinceVenue = 0;
+          }
+          return;
+        }
+
+        if (tm) {
+          if (rawItems.length > 0 && !rawItems[rawItems.length - 1].timeSlot && !pendingDate) {
+            rawItems[rawItems.length - 1].timeSlot = tm;
+          } else {
+            pendingTime = tm;
+          }
+          return;
+        }
+
+        if (pendingDate) distanceSinceDate += 1;
+        if (pendingVenue) distanceSinceVenue += 1;
+        if (pendingDate && distanceSinceDate > 4) flushPending();
+      });
+
+      flushPending();
+
+      // 去重
+      const seen = new Set();
+      return rawItems.filter(it => {
+        const key = `${it.date}_${it.timeSlot}_${it.label}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).sort((a, b) => a.date.localeCompare(b.date) || (a.timeSlot || '').localeCompare(b.timeSlot || ''));
+    }
+
+    function parseICSDatetimeToHK(val) {
+      const clean = String(val || '').trim();
+      const m = clean.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?/);
+      if (!m) return null;
+      const y = parseInt(m[1], 10);
+      const mo = parseInt(m[2], 10);
+      const d = parseInt(m[3], 10);
+      if (m[4] === undefined) {
+        return { date: `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`, time: '' };
+      }
+      const hh = parseInt(m[4], 10);
+      const mm = parseInt(m[5], 10);
+      if (m[7] === 'Z') {
+        const utc = new Date(Date.UTC(y, mo - 1, d, hh, mm));
+        const hk = new Date(utc.getTime() + 8 * 60 * 60 * 1000);
+        return {
+          date: `${hk.getUTCFullYear()}-${String(hk.getUTCMonth() + 1).padStart(2, '0')}-${String(hk.getUTCDate()).padStart(2, '0')}`,
+          time: `${String(hk.getUTCHours()).padStart(2, '0')}:${String(hk.getUTCMinutes()).padStart(2, '0')}`
+        };
+      }
+      return {
+        date: `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+        time: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
+      };
+    }
+
+    function parseICSText(icsText) {
+      const unfolded = String(icsText || '').replace(/\r?\n[ \t]/g, '');
+      const blocks = unfolded.split(/BEGIN:VEVENT/i).slice(1);
+      const results = [];
+      blocks.forEach(blk => {
+        const body = blk.split(/END:VEVENT/i)[0] || '';
+        const getField = (name) => {
+          const re = new RegExp(`^${name}(?:;[^:]*)?:(.*)$`, 'im');
+          const match = body.match(re);
+          return match ? match[1].replace(/\\n/g, ' ').replace(/\\,/g, ',').trim() : '';
+        };
+        const dtStart = parseICSDatetimeToHK(getField('DTSTART'));
+        if (!dtStart) return;
+        const dtEnd = parseICSDatetimeToHK(getField('DTEND'));
+        const summary = getField('SUMMARY');
+        const loc = getField('LOCATION');
+        const desc = getField('DESCRIPTION');
+        const matched = matchVenueFromText(`${loc} ${summary} ${desc}`);
+        const timeSlot = dtStart.time && dtEnd && dtEnd.time ? `${dtStart.time}-${dtEnd.time}` : (dtStart.time || '');
+        results.push({
+          date: dtStart.date,
+          timeSlot,
+          label: matched || '體育館',
+          rawNote: summary || loc
+        });
+      });
+      return results.sort((a, b) => a.date.localeCompare(b.date) || (a.timeSlot || '').localeCompare(b.timeSlot || ''));
+    }
+
+    function parseSmartPlayInput() {
+      const raw = (document.getElementById('sp-raw-text') || {}).value || '';
+      if (!raw.trim()) {
+        showToast('請先貼上康體通預訂文字', false, true);
+        return;
+      }
+      const parsed = parseSmartPlayText(raw);
+      renderSmartPlayPreview(parsed);
+    }
+
+    function handleSmartPlayICS(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const parsed = parseICSText(e.target.result);
+        renderSmartPlayPreview(parsed);
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function renderSmartPlayPreview(items) {
+      const container = document.getElementById('sp-preview-container');
+      const countEl = document.getElementById('sp-preview-count');
+      const listEl = document.getElementById('sp-preview-list');
+      if (!container || !countEl || !listEl) return;
+
+      if (!items || items.length === 0) {
+        container.classList.remove('hidden');
+        countEl.textContent = '未能識別到場次日期';
+        listEl.innerHTML = '<div class="text-center py-4 text-xs text-rose-600 bg-rose-50 rounded-xl border border-rose-200">請確認內容包含日期（例如：2026-12-20 或 2026年12月20日）</div>';
+        window._parsedSmartPlayItems = [];
+        return;
+      }
+
+      window._parsedSmartPlayItems = items.map(it => {
+        const isDup = state.sessions.some(s =>
+          s.date === it.date &&
+          (s.label || '體育館') === (it.label || '體育館') &&
+          (s.timeSlot || '') === (it.timeSlot || '')
+        );
+        return { ...it, isDup, checked: !isDup };
+      });
+
+      const dupCount = window._parsedSmartPlayItems.filter(x => x.isDup).length;
+      countEl.textContent = `識別到 ${items.length} 個場次${dupCount ? `（${dupCount} 個重複已預設取消）` : ''}`;
+      container.classList.remove('hidden');
+
+      listEl.innerHTML = window._parsedSmartPlayItems.map((it, idx) => {
+        const venueOpts = FLAT_VENUE_ITEMS.map(v =>
+          `<option value="${escapeHtml(v.name)}" ${it.label === v.name ? 'selected' : ''}>${escapeHtml(v.short)}</option>`
+        );
+        if (!FLAT_VENUE_ITEMS.some(v => v.name === it.label)) {
+          venueOpts.unshift(`<option value="${escapeHtml(it.label)}" selected>${escapeHtml(it.label)}</option>`);
+        }
+
+        return `
+          <div class="p-2.5 rounded-xl border ${it.isDup ? 'bg-slate-50 border-slate-200 opacity-75' : 'bg-white border-slate-200'} space-y-1.5 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
+                <input type="checkbox" ${it.checked ? 'checked' : ''} onchange="toggleSmartPlayItem(${idx}, this.checked)" class="w-4 h-4 accent-orange-600 rounded" />
+                <span>${escapeHtml(it.date)}${it.timeSlot ? ` · ${escapeHtml(it.timeSlot)}` : ''}</span>
+              </label>
+              ${it.isDup ? '<span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">已存在</span>' : '<span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded">新場次</span>'}
+            </div>
+            <div class="flex items-center gap-2 pl-6">
+              <span class="text-[10px] font-bold text-slate-500 shrink-0">場地：</span>
+              <select onchange="updateSmartPlayItemVenue(${idx}, this.value)" class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800">
+                ${venueOpts.join('')}
+              </select>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleSmartPlayItem(idx, checked) {
+      if (window._parsedSmartPlayItems && window._parsedSmartPlayItems[idx]) {
+        window._parsedSmartPlayItems[idx].checked = Boolean(checked);
+      }
+    }
+
+    function updateSmartPlayItemVenue(idx, val) {
+      if (window._parsedSmartPlayItems && window._parsedSmartPlayItems[idx]) {
+        window._parsedSmartPlayItems[idx].label = val;
+      }
+    }
+
+    function toggleAllSmartPlayItems(onlyNew) {
+      if (!window._parsedSmartPlayItems) return;
+      window._parsedSmartPlayItems.forEach(it => {
+        it.checked = onlyNew ? !it.isDup : true;
+      });
+      renderSmartPlayPreview(window._parsedSmartPlayItems);
+    }
+
+    function importParsedSmartPlaySessions() {
+      const selected = (window._parsedSmartPlayItems || []).filter(it => it.checked);
+      if (selected.length === 0) {
+        showToast('請先勾選最少 1 個場次匯入', false, true);
+        return;
+      }
+      const groupEl = document.getElementById('sp-group');
+      const groupVal = groupEl ? groupEl.value.trim() : '';
+      const stamp = Date.now();
+      let firstSes = null;
+
+      selected.forEach((it, idx) => {
+        const ses = {
+          id: `ses_${stamp}_${idx}`,
+          month: it.date.slice(0, 7),
+          date: it.date,
+          timeSlot: it.timeSlot || '',
+          label: it.label || '體育館',
+          groupTag: groupVal,
+          records: {}
+        };
+        if (!firstSes) firstSes = ses;
+        state.sessions.push(ses);
+      });
+
+      if (firstSes) {
+        state.currentMonth = firstSes.month;
+        state.selectedSessionId = firstSes.id;
+      }
+      syncGroupFilterWithSelectedSession();
+      persistState();
+      closeModal();
+      showToast(`已由康體通匯入 ${selected.length} 堂課`);
+      renderApp();
+    }
+
     function createSession() {
       const dateVal = document.getElementById('modal-session-date').value;
+      const timeVal = (document.getElementById('modal-session-time').value || '').trim();
       const labelVal = document.getElementById('modal-session-label').value.trim() || '體育館';
       const groupEl = document.getElementById('modal-session-group');
       const groupVal = groupEl ? groupEl.value.trim() : '';
@@ -2206,6 +2810,7 @@
         id: 'ses_' + Date.now(),
         month: monthVal,
         date: dateVal,
+        timeSlot: timeVal,
         label: labelVal,
         groupTag: groupVal,
         records: {}
@@ -2231,15 +2836,21 @@
           <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
         </div>
         <div class="space-y-4">
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1.5">上課日期</label>
-            <input type="date" id="edit-ses-date" value="${ses.date}"
-              class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-orange-500" />
+          <div class="grid grid-cols-1 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1.5">上課日期</label>
+              <input type="date" id="edit-ses-date" value="${ses.date}"
+                class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-orange-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">上課時間（選填）</label>
+              <input type="text" id="edit-ses-time" value="${escapeHtml(ses.timeSlot || '')}" placeholder="例如：18:00-20:00"
+                class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-medium focus:outline-none focus:border-orange-500" />
+            </div>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1.5">場地 / 備註</label>
-            <input type="text" id="edit-ses-label" value="${escapeHtml(ses.label || '體育館')}"
-              class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-orange-500" />
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">選擇體育館／場地</label>
+            ${renderVenuePickerHtml('edit-ses', ses.label || '體育館')}
           </div>
           ${groups.length > 0 ? `
             <div>
@@ -2261,12 +2872,14 @@
       const ses = state.sessions.find(s => s.id === sessionId);
       if (!ses) return;
       const dateVal = document.getElementById('edit-ses-date').value;
+      const timeVal = (document.getElementById('edit-ses-time').value || '').trim();
       const labelVal = document.getElementById('edit-ses-label').value.trim() || '體育館';
       const groupEl = document.getElementById('edit-ses-group');
       if (!dateVal) return;
 
       ses.date = dateVal;
       ses.month = dateVal.slice(0, 7);
+      ses.timeSlot = timeVal;
       ses.label = labelVal;
       if (groupEl) ses.groupTag = groupEl.value.trim();
       state.currentMonth = ses.month;
@@ -2357,6 +2970,7 @@
           billsMap[billKey] = {
             billKey,
             isMerged,
+            siblingRelation: isMerged ? getSiblingRelationLabel(groupName) : '',
             displayName: isMerged ? groupName : stu.name,
             members: [],
             memberObjects: [],
@@ -2562,7 +3176,7 @@
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <h4 class="font-black text-base text-slate-900">${escapeHtml(bill.displayName)}</h4>
-                  ${bill.isMerged ? '<span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">兄弟姊妹合併</span>' : ''}
+                  ${bill.isMerged ? `<span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">${escapeHtml(bill.siblingRelation || '兄弟姊妹')}合併</span>` : ''}
                 </div>
                 <p class="text-xs text-slate-500 mt-0.5 font-medium">
                   共 <span class="font-bold text-slate-700">${bill.totalClasses}</span> 堂 · <span class="font-bold text-slate-700">${bill.totalHours}</span> 小時${bill.packageClasses ? ` · 套票${bill.packageClasses}` : ''}${bill.makeupClasses ? ` · 補堂${bill.makeupClasses}` : ''}${bill.leaveCount > 0 ? ` · <span class="font-bold text-rose-600">${bill.leaveCount} 假</span>` : ''}
@@ -3119,7 +3733,7 @@
         return;
       }
 
-      const headers = ['學生姓名', '狀態', '班別', '兄弟姊妹群組', ...monthSessions.map(s => `${formatShortDate(s.date)}(${s.label || '體育館'})`), '請假堂數', '出席堂數', '總時數', '總金額', '收款狀態', '收款日期', '待補堂餘額', '套票餘額'];
+      const headers = ['學生姓名', '狀態', '班別', '兄弟姊妹關係／群組', ...monthSessions.map(s => `${formatShortDate(s.date)}${s.timeSlot ? ' ' + s.timeSlot : ''}(${s.label || '體育館'})`), '請假堂數', '出席堂數', '總時數', '總金額', '收款狀態', '收款日期', '待補堂餘額', '套票餘額'];
       const rows = [headers];
 
       state.students.forEach(stu => {
@@ -3158,7 +3772,7 @@
           stu.name,
           stu.archived ? '已封存' : '現役',
           getStudentGroups(stu).join('/'),
-          stu.siblingGroup || '',
+          stu.siblingGroup ? `${getSiblingRelationLabel(stu.siblingGroup)}(${state.students.filter(x => x.siblingGroup === stu.siblingGroup).map(x => x.name).join('、')})` : '',
           ...cells,
           leaveCount,
           count,
@@ -3496,13 +4110,18 @@
       const archivedStudents = state.students.filter(s => s.archived);
       const tiers = getPricingTiers();
       const groups = getAllDefinedGroups();
+      const familyGroups = getAllSiblingGroupsInfo();
       window._settingsGroupList = groups;
+      window._settingsFamilyList = familyGroups;
 
       const renderStuCard = (stu) => {
         const defaultOpt = getDefaultOptionForStudent(stu);
         const stuGroups = getStudentGroups(stu);
         const pk = getStudentPackageStats(stu.id);
         const mk = getStudentMakeupStats(stu.id).balance;
+        const otherSibs = stu.siblingGroup
+          ? state.students.filter(x => x.id !== stu.id && x.siblingGroup === stu.siblingGroup).map(x => x.name)
+          : [];
 
         return `
           <div class="p-3 rounded-2xl border ${stu.archived ? 'border-slate-200 bg-slate-50 opacity-85' : 'border-slate-200 bg-white'}">
@@ -3515,7 +4134,7 @@
                 </div>
                 <div class="flex items-center gap-1.5 flex-wrap mt-1 text-[11px]">
                   ${stuGroups.map(g => `<span class="font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">${escapeHtml(g)}</span>`).join('')}
-                  ${stu.siblingGroup ? `<span class="text-amber-700 font-medium">群組：${escapeHtml(stu.siblingGroup)}</span>` : ''}
+                  ${stu.siblingGroup ? `<span class="text-amber-700 font-bold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/70">${escapeHtml(getSiblingRelationLabel(stu.siblingGroup))}：${escapeHtml(otherSibs.length ? otherSibs.join('、') : stu.siblingGroup)}</span>` : ''}
                   ${stu.parentPhone ? `<span class="text-emerald-700 font-bold">WA ${maskPhoneDisplay(stu.parentPhone)}</span>` : ''}
                   ${pk.enabled ? `<span class="font-bold ${pk.remaining <= 2 ? 'text-rose-600' : 'text-teal-700'}">套票餘 ${pk.remaining} 堂</span>` : ''}
                   ${mk > 0 ? `<span class="text-violet-700 font-bold">待補 ${mk} 堂</span>` : ''}
@@ -3614,6 +4233,42 @@
                   <button onclick="removeDefinedGroupTag(${i})" class="text-slate-400 hover:text-rose-600 font-black">✕</button>
                 </span>
               `).join('') : '<span class="text-[11px] text-slate-400">尚未設定任何班別標籤</span>'}
+            </div>
+          </div>
+
+          <!-- 兄弟姊妹／家庭關係配對管理（免手打，一按合併帳單） -->
+          <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="font-black text-base text-slate-900">兄弟姊妹配對 (${familyGroups.length}組)</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">直接揀選學生及關係，自動合併月結帳單，唔使手打群組名。</p>
+              </div>
+              <button onclick="openPairSiblingsModal()" class="shrink-0 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-sm active:scale-95 transition">
+                + 配對關係
+              </button>
+            </div>
+            <div class="space-y-2">
+              ${familyGroups.length > 0 ? familyGroups.map((fam, fIdx) => `
+                <div class="p-3 rounded-2xl border border-amber-200 bg-amber-50/40 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <span class="font-black text-sm text-slate-900">${escapeHtml(getSiblingGroupDisplayText(fam))}</span>
+                      <span class="ml-1.5 text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">${escapeHtml(fam.relation)}</span>
+                    </div>
+                    <button onclick="unlinkFamilyGroupByIdx(${fIdx})" class="shrink-0 px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-bold">解除</button>
+                  </div>
+                  <div class="flex flex-wrap gap-1">
+                    ${SIBLING_RELATION_OPTIONS.map(rel => `
+                      <button onclick="changeFamilyRelationByIdx(${fIdx}, '${rel}')"
+                        class="px-2 py-1 rounded-lg text-[10px] font-bold border transition ${
+                          fam.relation === rel
+                            ? 'bg-amber-600 text-white border-amber-600'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        }">${rel}</button>
+                    `).join('')}
+                  </div>
+                </div>
+              `).join('') : '<div class="text-center py-4 text-[11px] text-slate-400">尚未設定任何兄弟姊妹關係，按「+ 配對關係」即可一按揀選。</div>'}
             </div>
           </div>
 
@@ -3734,6 +4389,139 @@
       if (uiState.rollcallGroupFilter === target) uiState.rollcallGroupFilter = '';
       persistState();
       showToast(`已移除班別「${target}」`);
+      renderApp();
+    }
+
+    /**
+     * 家庭／兄弟姊妹配對彈窗與操作（免手打）
+     */
+    function openPairSiblingsModal() {
+      const candidates = state.students.filter(s => !s.archived);
+      if (candidates.length < 2) {
+        showToast('需要最少 2 位現役學生先可以配對兄弟姊妹關係', false, true);
+        return;
+      }
+      window._pairModalState = {
+        candidates,
+        selectedIds: [],
+        relation: '姊妹'
+      };
+
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-black text-slate-900">配對兄弟姊妹關係</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
+        </div>
+        <div class="space-y-3.5 text-xs">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1.5">1. 點選需要合併帳單嘅學生（可選 2 位或以上）</label>
+            <div class="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto p-1" id="pair-students-chips">
+              ${candidates.map((s, idx) => `
+                <button type="button" data-pair-idx="${idx}" onclick="togglePairModalStudent(${idx})"
+                  class="px-3 py-1.5 rounded-xl border font-bold text-xs transition bg-slate-50 text-slate-700 border-slate-200">
+                  ${escapeHtml(s.name)}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-600 mb-1.5">2. 選擇關係</label>
+            <div class="flex flex-wrap gap-1.5" id="pair-relation-chips">
+              ${SIBLING_RELATION_OPTIONS.map(rel => `
+                <button type="button" data-rel="${rel}" onclick="setPairModalRelation('${rel}')"
+                  class="px-3 py-1.5 rounded-xl border font-bold text-xs transition ${
+                    rel === '姊妹'
+                      ? 'bg-amber-600 text-white border-amber-600'
+                      : 'bg-slate-50 text-slate-700 border-slate-200'
+                  }">${rel}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          <button onclick="savePairSiblingsModal()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-black py-3 rounded-2xl text-sm transition">
+            確認配對並合併帳單
+          </button>
+        </div>
+      `);
+    }
+
+    function togglePairModalStudent(idx) {
+      const st = window._pairModalState;
+      if (!st || !st.candidates[idx]) return;
+      const id = st.candidates[idx].id;
+      const pos = st.selectedIds.indexOf(id);
+      if (pos >= 0) st.selectedIds.splice(pos, 1);
+      else st.selectedIds.push(id);
+
+      const btn = document.querySelector(`[data-pair-idx="${idx}"]`);
+      if (btn) {
+        const active = st.selectedIds.includes(id);
+        btn.className = `px-3 py-1.5 rounded-xl border font-bold text-xs transition ${
+          active
+            ? 'bg-orange-600 text-white border-orange-600 shadow-sm'
+            : 'bg-slate-50 text-slate-700 border-slate-200'
+        }`;
+      }
+    }
+
+    function setPairModalRelation(rel) {
+      if (!window._pairModalState) return;
+      window._pairModalState.relation = rel;
+      document.querySelectorAll('#pair-relation-chips button').forEach(btn => {
+        const active = btn.dataset.rel === rel;
+        btn.className = `px-3 py-1.5 rounded-xl border font-bold text-xs transition ${
+          active
+            ? 'bg-amber-600 text-white border-amber-600'
+            : 'bg-slate-50 text-slate-700 border-slate-200'
+        }`;
+      });
+    }
+
+    function savePairSiblingsModal() {
+      const st = window._pairModalState;
+      if (!st || st.selectedIds.length < 2) {
+        showToast('請至少點選 2 位學生', false, true);
+        return;
+      }
+
+      // 如其中一位學生已有群組，沿用該群組名稱避免影響過往收款狀態
+      const selectedStudents = state.students.filter(s => st.selectedIds.includes(s.id));
+      const existingGroup = selectedStudents.map(s => String(s.siblingGroup || '').trim()).find(Boolean);
+      const groupName = existingGroup || generateFamilyGroupId();
+
+      selectedStudents.forEach(s => {
+        s.siblingGroup = groupName;
+      });
+      if (!state.settings.siblingMeta) state.settings.siblingMeta = {};
+      state.settings.siblingMeta[groupName] = st.relation;
+
+      cleanupSingletonSiblingGroups();
+      persistState();
+      closeModal();
+      showToast(`已配對「${selectedStudents.map(s => s.name).join('、')}」（${st.relation}）`);
+      renderApp();
+    }
+
+    function changeFamilyRelationByIdx(fIdx, rel) {
+      const fam = (window._settingsFamilyList || [])[fIdx];
+      if (!fam) return;
+      if (!state.settings.siblingMeta) state.settings.siblingMeta = {};
+      state.settings.siblingMeta[fam.groupName] = rel;
+      persistState();
+      showToast(`已更新關係為「${rel}」`);
+      renderApp();
+    }
+
+    function unlinkFamilyGroupByIdx(fIdx) {
+      const fam = (window._settingsFamilyList || [])[fIdx];
+      if (!fam) return;
+      state.students.forEach(s => {
+        if (s.siblingGroup === fam.groupName) s.siblingGroup = '';
+      });
+      if (state.settings.siblingMeta) delete state.settings.siblingMeta[fam.groupName];
+      persistState();
+      showToast(`已解除「${getSiblingGroupDisplayText(fam)}」嘅合併關係`);
       renderApp();
     }
 
@@ -3894,7 +4682,7 @@
 
     /**
      * =========================================================================
-     * 16. 新增／編輯／封存／刪除學生彈窗（含班別、電話、套票、補堂微調）
+     * 16. 新增／編輯／封存／刪除學生彈窗（含班別、電話、套票、補堂、免手打兄弟姊妹選擇）
      * =========================================================================
      */
     function buildStudentFormHtml(stu, isEdit) {
@@ -3913,6 +4701,76 @@
         presetTierOptions.unshift(`<option value="${currentDefaultKey}" selected>${stu.defaultHours}小時 $${stu.defaultFee}</option>`);
       }
 
+      // 初始化免手打兄弟姊妹選擇狀態
+      const otherStudents = state.students.filter(s => !isEdit || s.id !== stu.id);
+      const currentGroup = String(stu.siblingGroup || '').trim();
+      const linkedIds = currentGroup
+        ? otherStudents.filter(s => s.siblingGroup === currentGroup).map(s => s.id)
+        : [];
+      const currentRelation = currentGroup ? getSiblingRelationLabel(currentGroup) : '姊妹';
+      const existingFamilies = getAllSiblingGroupsInfo().filter(f => f.groupName !== currentGroup);
+
+      window._stuFormSiblingState = {
+        originalGroup: currentGroup,
+        linkedIds,
+        relation: SIBLING_RELATION_OPTIONS.includes(currentRelation) ? currentRelation : '姊妹',
+        otherStudents,
+        existingFamilies
+      };
+
+      const renderSiblingPickerInner = () => {
+        const hasLinks = linkedIds.length > 0;
+        const otherChipsHtml = otherStudents.map((os, idx) => {
+          const isChecked = linkedIds.includes(os.id);
+          return `
+            <button type="button" data-sib-stu-idx="${idx}" onclick="toggleStuFormSibling(${idx})"
+              class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition ${
+                isChecked
+                  ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+              }">
+              ${isChecked ? '✓ ' : ''}${escapeHtml(os.name)}${os.archived ? '(封存)' : ''}
+            </button>
+          `;
+        }).join('');
+
+        const famQuickHtml = existingFamilies.map((fam, fIdx) => `
+          <button type="button" onclick="pickStuFormFamilyGroup(${fIdx})"
+            class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-800 text-[10px] font-bold hover:bg-amber-50">
+            加入「${escapeHtml(getSiblingGroupDisplayText(fam))}」(${escapeHtml(fam.relation)})
+          </button>
+        `).join('');
+
+        return `
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="font-black text-amber-900">兄弟姊妹／合併帳單（免手打）</div>
+              <div class="text-[10px] text-amber-700 mt-0.5">${hasLinks ? `已關聯 ${linkedIds.length} 位家人` : '獨立帳單（點選下方學生即可配對）'}</div>
+            </div>
+            ${hasLinks ? `<button type="button" onclick="clearStuFormSiblings()" class="px-2 py-1 rounded-lg bg-white text-rose-600 border border-rose-200 text-[10px] font-bold">改回獨立</button>` : ''}
+          </div>
+          ${famQuickHtml ? `<div class="flex flex-wrap gap-1.5 pt-1">${famQuickHtml}</div>` : ''}
+          ${otherStudents.length > 0 ? `
+            <div class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto pt-1" id="stu-sib-chips">
+              ${otherChipsHtml}
+            </div>
+            <div id="stu-sib-rel-wrap" class="pt-2 border-t border-amber-200/70 ${hasLinks ? '' : 'hidden'}">
+              <div class="text-[10px] font-bold text-amber-800 mb-1">選擇關係：</div>
+              <div class="flex flex-wrap gap-1" id="stu-sib-rel-chips">
+                ${SIBLING_RELATION_OPTIONS.map(rel => `
+                  <button type="button" data-stu-rel="${rel}" onclick="setStuFormSiblingRelation('${rel}')"
+                    class="px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ${
+                      window._stuFormSiblingState.relation === rel
+                        ? 'bg-amber-600 text-white border-amber-600'
+                        : 'bg-white text-slate-600 border-slate-200'
+                    }">${rel}</button>
+                `).join('')}
+              </div>
+            </div>
+          ` : '<div class="text-[10px] text-amber-700/80 pt-1">新增多於一位學生後，就可以直接喺度點選配對兄弟姊妹。</div>'}
+        `;
+      };
+
       return `
         <div class="space-y-3 text-xs">
           <div>
@@ -3920,17 +4778,16 @@
             <input type="text" id="stu-form-name" value="${escapeHtml(stu.name || '')}" placeholder="輸入學生姓名" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold" />
           </div>
 
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label class="block font-bold text-slate-600 mb-1">預設收費級別</label>
-              <select id="stu-form-default-tier" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold bg-white">
-                ${presetTierOptions.join('')}
-              </select>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-600 mb-1">兄弟姊妹合併群組</label>
-              <input type="text" id="stu-form-sibling" value="${escapeHtml(stu.siblingGroup || '')}" placeholder="同名自動合併帳單" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
-            </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">預設收費級別</label>
+            <select id="stu-form-default-tier" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold bg-white">
+              ${presetTierOptions.join('')}
+            </select>
+          </div>
+
+          <!-- 免手打兄弟姊妹選擇器 -->
+          <div id="stu-sib-picker-box" class="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
+            ${renderSiblingPickerInner()}
           </div>
 
           <div>
@@ -4011,6 +4868,106 @@
       document.getElementById('stu-mk-balance-label').textContent = base + newOffset;
     }
 
+    function refreshStuFormSiblingUI() {
+      const st = window._stuFormSiblingState;
+      if (!st) return;
+      document.querySelectorAll('#stu-sib-chips button[data-sib-stu-idx]').forEach(btn => {
+        const idx = Number(btn.dataset.sibStuIdx);
+        const os = st.otherStudents[idx];
+        if (!os) return;
+        const checked = st.linkedIds.includes(os.id);
+        btn.className = `px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition ${
+          checked
+            ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+        }`;
+        btn.textContent = `${checked ? '✓ ' : ''}${os.name}${os.archived ? '(封存)' : ''}`;
+      });
+      const relWrap = document.getElementById('stu-sib-rel-wrap');
+      if (relWrap) relWrap.classList.toggle('hidden', st.linkedIds.length === 0);
+      document.querySelectorAll('#stu-sib-rel-chips button[data-stu-rel]').forEach(btn => {
+        const active = btn.dataset.stuRel === st.relation;
+        btn.className = `px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ${
+          active
+            ? 'bg-amber-600 text-white border-amber-600'
+            : 'bg-white text-slate-600 border-slate-200'
+        }`;
+      });
+    }
+
+    function toggleStuFormSibling(idx) {
+      const st = window._stuFormSiblingState;
+      if (!st || !st.otherStudents[idx]) return;
+      const id = st.otherStudents[idx].id;
+      const pos = st.linkedIds.indexOf(id);
+      if (pos >= 0) st.linkedIds.splice(pos, 1);
+      else st.linkedIds.push(id);
+      refreshStuFormSiblingUI();
+    }
+
+    function pickStuFormFamilyGroup(fIdx) {
+      const st = window._stuFormSiblingState;
+      if (!st || !st.existingFamilies[fIdx]) return;
+      const fam = st.existingFamilies[fIdx];
+      st.linkedIds = fam.members.map(m => m.id);
+      st.relation = SIBLING_RELATION_OPTIONS.includes(fam.relation) ? fam.relation : '兄弟姊妹';
+      refreshStuFormSiblingUI();
+    }
+
+    function clearStuFormSiblings() {
+      const st = window._stuFormSiblingState;
+      if (!st) return;
+      st.linkedIds = [];
+      refreshStuFormSiblingUI();
+    }
+
+    function setStuFormSiblingRelation(rel) {
+      const st = window._stuFormSiblingState;
+      if (!st) return;
+      st.relation = rel;
+      refreshStuFormSiblingUI();
+    }
+
+    function applyStudentSiblingSelection(targetStu) {
+      const st = window._stuFormSiblingState;
+      if (!st || !targetStu) return;
+
+      const selectedIds = st.linkedIds || [];
+      if (selectedIds.length === 0) {
+        targetStu.siblingGroup = '';
+        cleanupSingletonSiblingGroups();
+        return;
+      }
+
+      const linkedStudents = state.students.filter(s => s.id !== targetStu.id && selectedIds.includes(s.id));
+      if (linkedStudents.length === 0) {
+        targetStu.siblingGroup = '';
+        cleanupSingletonSiblingGroups();
+        return;
+      }
+
+      // 優先沿用目標學生原本群組或已選學生嘅現有群組，保障收款紀錄穩定
+      const existingGroup =
+        (st.originalGroup && st.originalGroup.trim()) ||
+        linkedStudents.map(s => String(s.siblingGroup || '').trim()).find(Boolean) ||
+        generateFamilyGroupId();
+
+      // 如原屬呢組嘅人今次被取消勾選，將其移出群組
+      state.students.forEach(s => {
+        if (s.id !== targetStu.id && s.siblingGroup === existingGroup && !selectedIds.includes(s.id)) {
+          s.siblingGroup = '';
+        }
+      });
+
+      targetStu.siblingGroup = existingGroup;
+      linkedStudents.forEach(s => {
+        s.siblingGroup = existingGroup;
+      });
+      if (!state.settings.siblingMeta) state.settings.siblingMeta = {};
+      state.settings.siblingMeta[existingGroup] = st.relation || '兄弟姊妹';
+      cleanupSingletonSiblingGroups();
+    }
+
     function collectStudentFormData() {
       const name = document.getElementById('stu-form-name').value.trim();
       const [hStr, fStr] = document.getElementById('stu-form-default-tier').value.split('_');
@@ -4033,7 +4990,6 @@
         name,
         defaultHours: Number(hStr) || 2,
         defaultFee: Number(fStr) || 150,
-        siblingGroup: document.getElementById('stu-form-sibling').value.trim(),
         parentPhone: document.getElementById('stu-form-phone').value.trim(),
         groups: mergedGroups,
         usePackage: Boolean(document.getElementById('stu-form-pkg-enabled').checked),
@@ -4062,12 +5018,15 @@
         showToast('請輸入學生姓名', false, true);
         return;
       }
-      state.students.push({
+      const newStu = {
         id: 's_' + Date.now(),
         ...form,
+        siblingGroup: '',
         archived: false,
         archivedAt: null
-      });
+      };
+      state.students.push(newStu);
+      applyStudentSiblingSelection(newStu);
       persistState();
       closeModal();
       showToast(`已新增學生：${form.name}`);
@@ -4101,6 +5060,7 @@
 
       setUndoSnapshot({ type: 'student', studentId, student: deepClone(stu) });
       Object.assign(stu, form);
+      applyStudentSiblingSelection(stu);
       persistState();
       closeModal();
       showToast('學生資料已更新', true);
@@ -4155,6 +5115,7 @@
 
     function hardDeleteStudent(studentId) {
       state.students = state.students.filter(s => s.id !== studentId);
+      cleanupSingletonSiblingGroups();
       persistState();
       closeModal();
       showToast('已徹底刪除學生');
