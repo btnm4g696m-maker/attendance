@@ -75,7 +75,7 @@
     </div>
     <p id="pin-error-msg" class="text-xs text-rose-400 font-bold h-4 mb-4"></p>
 
-    <!-- 數字鍵盤（靜態 HTML 按鍵，已修復顯示問題） -->
+    <!-- 數字鍵盤（靜態 HTML 按鍵） -->
     <div class="grid grid-cols-3 gap-3 w-full max-w-[260px]">
       <button onclick="enterPinDigit('1')" class="h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 active:bg-orange-600 text-xl font-black border border-slate-800 transition">1</button>
       <button onclick="enterPinDigit('2')" class="h-14 rounded-2xl bg-slate-900 hover:bg-slate-800 active:bg-orange-600 text-xl font-black border border-slate-800 transition">2</button>
@@ -265,11 +265,7 @@
     function updateStorageBanner() {
       const banner = document.getElementById('storage-warning-banner');
       if (!banner) return;
-      if (storageWriteFailed) {
-        banner.classList.remove('hidden');
-      } else {
-        banner.classList.add('hidden');
-      }
+      banner.classList.toggle('hidden', !storageWriteFailed);
     }
 
     function escapeHtml(str) {
@@ -289,15 +285,9 @@
       }
     }
 
-    /**
-     * 取得裝置本地日期字串 (YYYY-MM-DD)，避免清晨時分因 UTC 時差少一日
-     */
     function getLocalTodayStr() {
       const d = new Date();
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
     function getCurrentSystemMonth() {
@@ -453,7 +443,6 @@
       if (!raw.trim()) return '';
       const lower = raw.toLowerCase();
 
-      // 優先比對較長全名，避免「屏山天水圍體育館」誤配為「天水圍體育館」
       const candidates = [];
       FLAT_VENUE_ITEMS.forEach(item => {
         item.aliases.forEach(al => {
@@ -466,7 +455,6 @@
         if (lower.includes(c.alias.toLowerCase())) return c.name;
       }
 
-      // 若為其他康文署場地名稱，則擷取關鍵字作為備用
       const genericMatch = raw.match(/[\u4e00-\u9fa5A-Za-z0-9（）()]{2,18}(?:體育館|康體大樓|運動場)/);
       if (genericMatch) return genericMatch[0].trim();
       return '';
@@ -638,12 +626,9 @@
 
       return `
         <div class="space-y-2" data-time-picker="${prefix}">
-          <!-- 常用時段一按即選（可於「學生設定」自訂增減） -->
           <div class="flex flex-wrap gap-1.5" data-time-presets-wrap="${prefix}">
             ${renderTimePresetChipsHtml(prefix, current)}
           </div>
-
-          <!-- 免手打：開始／結束時間下拉選擇器 -->
           <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
             <select id="${prefix}-time-start" onchange="onTimeSelectChange('${prefix}', 'start')"
               class="w-full min-w-0 border border-slate-200 bg-slate-50 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-orange-500">
@@ -655,8 +640,6 @@
               ${buildClockOpts(parsed.end)}
             </select>
           </div>
-
-          <!-- 已選時間顯示及一鍵存為常用 -->
           <div class="flex items-center gap-1.5">
             <input type="text" id="${prefix}-time" value="${escapeHtml(current)}"
               oninput="onTimeInputManual('${prefix}', this.value)"
@@ -850,7 +833,6 @@
       });
       state.students.forEach(s => {
         const g = String(s.siblingGroup || '').trim();
-        // 自動清理因解除／刪除後只剩 1 人嘅自動家庭群組
         if (g && counts[g] < 2 && g.startsWith('fam_')) {
           s.siblingGroup = '';
         }
@@ -1108,27 +1090,6 @@
           return m === state.currentMonth;
         })
         .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.timeSlot || '').localeCompare(b.timeSlot || '') || (a.id || '').localeCompare(b.id || ''));
-    }
-
-      uiState.reportYear = parseInt(state.currentMonth.slice(0, 4), 10) || new Date().getFullYear();
-      ensureValidSelectedSession();
-      syncGroupFilterWithSelectedSession();
-      checkPinLockOnLoad();
-      updateStorageBanner();
-      renderApp();
-    }
-
-    function persistState() {
-      return safeSetStorage(STORAGE_KEY, JSON.stringify(state));
-    }
-
-    function getSessionsForCurrentMonth() {
-      return state.sessions
-        .filter(s => {
-          const m = s.month || (s.date ? s.date.slice(0, 7) : '');
-          return m === state.currentMonth;
-        })
-        .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.id || '').localeCompare(b.id || ''));
     }
 
     function ensureValidSelectedSession() {
@@ -1423,20 +1384,6 @@
       state.lastBackupAt = data.lastBackupAt || data.exportedAt || new Date().toISOString();
       uiState.chipsScrollLeftByMonth = {};
 
-        receiptOptions: {
-          showMonth: true,
-          showClassCount: true,
-          showDates: true,
-          showLeaveNote: true,
-          ...(importedSettings.receiptOptions || {})
-        }
-      };
-
-      state.students = data.students.map(normalizeStudentObject);
-      state.sessions = data.sessions.map(normalizeSessionObject);
-      state.paidStatus = normalizePaidStatusMap(data.paidStatus);
-      state.lastBackupAt = data.lastBackupAt || data.exportedAt || new Date().toISOString();
-
       const monthsWithSessions = state.sessions
         .map(s => s.month)
         .filter(m => /^\d{4}-\d{2}$/.test(m))
@@ -1463,7 +1410,7 @@
 
       const payload = {
         app: 'CoachAttendancePrivacyEdition',
-        version: '2.0',
+        version: '2.2',
         exportedAt: nowIso,
         lastBackupAt: nowIso,
         settings: state.settings,
@@ -1482,7 +1429,7 @@
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('已下載最新私人備份檔 (.json)');
       if (uiState.activeTab === 'settings') {
         renderApp();
@@ -1509,7 +1456,7 @@
 
     /**
      * =========================================================================
-     * 8. 共用 UI 工具 (月份、彈窗、複製、檔名清理)
+     * 8. 共用 UI 工具 (月份、導航列、歡迎卡、彈窗、複製、檔名清理)
      * =========================================================================
      */
     function sanitizeFilename(name) {
@@ -1603,6 +1550,89 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    function updateHeaderAndNav() {
+      const periodEl = document.getElementById('header-period-display');
+      if (periodEl) {
+        periodEl.textContent = uiState.activeTab === 'reports'
+          ? `${uiState.reportYear}年`
+          : formatMonthLabel(state.currentMonth);
+      }
+      const subEl = document.getElementById('header-sub-label');
+      if (subEl) {
+        const hasData = state.students.length > 0;
+        subEl.textContent = hasData
+          ? `${state.settings.orgName || 'JTI'} • ${state.settings.regionLabel || '本機私隱模式'}`
+          : '資料僅存本機 • 零雲端洩漏';
+      }
+
+      const navMap = {
+        rollcall: document.getElementById('nav-rollcall'),
+        billing: document.getElementById('nav-billing'),
+        reports: document.getElementById('nav-reports'),
+        settings: document.getElementById('nav-settings')
+      };
+
+      Object.entries(navMap).forEach(([key, el]) => {
+        if (!el) return;
+        if (key === uiState.activeTab) {
+          el.className = 'flex flex-col items-center justify-center space-y-1 text-orange-600 font-bold transition';
+        } else {
+          el.className = 'flex flex-col items-center justify-center space-y-1 text-slate-400 hover:text-slate-600 font-medium transition';
+        }
+      });
+
+      const floatingBar = document.getElementById('rollcall-floating-bar');
+      if (floatingBar) {
+        if (uiState.activeTab === 'rollcall' && state.selectedSessionId && state.students.length > 0) {
+          floatingBar.classList.remove('hidden');
+        } else {
+          floatingBar.classList.add('hidden');
+        }
+      }
+    }
+
+    function renderPrivacyWelcomeCard() {
+      return `
+        <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 text-white rounded-3xl p-5 shadow-xl border border-slate-700/80 mb-3.5 animate-fade-in">
+          <div class="flex items-center gap-2.5 mb-3">
+            <div class="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+              </svg>
+            </div>
+            <div>
+              <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">100% 零個人資料外殼</span>
+              <h2 class="text-base font-black text-white mt-0.5">私隱安全模式已啟動</h2>
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-300 leading-relaxed mb-4">
+            為保障學生及教練私隱，本網頁程式碼<strong>完全不含任何預載名單或銀行資料</strong>。所有資料只會保存在你自己的手機瀏覽器中，外人即使開啟此網址亦只會見到空白畫面。
+          </p>
+
+          <div class="space-y-2.5">
+            <button onclick="triggerBackupImport()"
+              class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-black text-sm shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2 active:scale-95 transition">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              </svg>
+              <span>匯入私人備份檔 (.json)</span>
+            </button>
+
+            <button onclick="openAddStudentModal()"
+              class="w-full py-2.5 px-4 rounded-2xl bg-white/10 hover:bg-white/15 text-slate-200 font-bold text-xs border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition">
+              <span>+ 手動新增第一位學生</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * 9. 橫向日期捲動位置記憶與原位更新（揀邊日就留喺邊日，唔彈返去第一日）
+     * =========================================================================
+     */
     function handleChipsScroll(el) {
       if (!el || !el.dataset.month || el.dataset.restoring === '1') return;
       uiState.chipsScrollLeftByMonth[el.dataset.month] = el.scrollLeft;
@@ -1727,7 +1757,6 @@
         return;
       }
 
-      // 原位更新每個日期按鍵嘅樣式與統計，唔重建容器避免橫向捲軸彈返去第一日
       monthSessions.forEach((ses, idx) => {
         const btn = existingBtns[idx];
         const info = getSessionChipViewData(ses);
@@ -1736,57 +1765,21 @@
       });
     }
 
-    function buildSessionChipsHtml() {
-      const monthSessions = getSessionsForCurrentMonth();
-      const chips = monthSessions.map(ses => {
-        const isSelected = ses.id === state.selectedSessionId;
-        const recs = Object.entries(ses.records || {});
-        let presentCount = 0;
-        let leaveCount = 0;
-        let sesFee = 0;
-
-        recs.forEach(([stuId, rec]) => {
-          if (!rec || !state.students.some(st => st.id === stuId)) return;
-          if (isLeaveRecord(rec)) {
-            leaveCount++;
-          } else {
-            presentCount++;
-            sesFee += Number(rec.fee) || 0;
-          }
-        });
-
-        return `
-          <button onclick="selectSession('${ses.id}')"
-            class="shrink-0 px-3 py-2 rounded-2xl border text-left transition active:scale-95 ${
-              isSelected
-                ? 'bg-slate-900 text-white border-slate-900 shadow-md'
-                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-            }">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-extrabold whitespace-nowrap">${formatShortDate(ses.date)} ${escapeHtml(getShortVenueName(ses.label || ''))}</span>
-              <span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                isSelected ? 'bg-orange-500 text-white' : 'bg-slate-100 text-slate-600'
-              }">${presentCount}人</span>
-            </div>
-            <div class="flex items-center justify-between gap-1.5 mt-0.5">
-              <span class="text-[11px] font-bold ${isSelected ? 'text-amber-300' : 'text-slate-400'}">$${sesFee.toLocaleString()}${ses.timeSlot ? ` · ${escapeHtml(ses.timeSlot)}` : ''}</span>
-              <div class="flex items-center gap-1">
-                ${ses.groupTag ? `<span class="text-[9px] font-bold px-1 py-0.5 rounded ${isSelected ? 'bg-white/15 text-slate-200' : 'bg-slate-100 text-slate-500'}">${escapeHtml(ses.groupTag)}</span>` : ''}
-                ${leaveCount > 0 ? `<span class="text-[10px] font-bold px-1.5 rounded ${isSelected ? 'bg-rose-500/30 text-rose-200' : 'bg-rose-50 text-rose-600'}">${leaveCount}假</span>` : ''}
-              </div>
-            </div>
-          </button>
-        `;
-      }).join('');
-
-      return `
-        <button onclick="openAddSessionModal('single')"
-          class="shrink-0 px-3.5 py-2.5 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white font-bold text-xs shadow-md shadow-orange-500/20 flex flex-col items-center justify-center active:scale-95 transition">
-          <span class="text-sm leading-none mb-0.5">+</span>
-          <span class="whitespace-nowrap">新增課堂</span>
-        </button>
-        ${chips}
-      `;
+    /**
+     * =========================================================================
+     * 10. 分頁一：課堂點名 (搜尋防收鍵盤 + 請假 + 補堂 + 套票 + 班別篩選)
+     * =========================================================================
+     */
+    function getRollcallScopedStudents(ses) {
+      const filterGroup = uiState.rollcallGroupFilter;
+      return state.students.filter(stu => {
+        const hasRec = Boolean(ses && ses.records && ses.records[stu.id]);
+        if (stu.archived && !hasRec) return false;
+        if (filterGroup === '') return true;
+        const stuGroups = getStudentGroups(stu);
+        if (filterGroup === '__none__') return stuGroups.length === 0;
+        return stuGroups.includes(filterGroup);
+      });
     }
 
     function buildRollCallDynamicParts(currentSession) {
@@ -1795,7 +1788,6 @@
       let totalHours = 0;
       let sessionFee = 0;
 
-      // 底部懸浮條與課堂總計包含此堂所有有效紀錄（即使已封存學生亦保留統計）
       Object.entries(currentSession.records || {}).forEach(([stuId, rec]) => {
         if (!rec || !state.students.some(st => st.id === stuId)) return;
         if (isLeaveRecord(rec)) {
@@ -1824,7 +1816,6 @@
       });
 
       const pricingTiers = getPricingTiers();
-      // 使用完整字面 Tailwind class，確保 CDN 可正確編譯 5 欄排版
       const tierGridClass = pricingTiers.length === 5
         ? 'grid-cols-5'
         : pricingTiers.length === 4
@@ -1882,7 +1873,6 @@
           ? (isPkgActive ? 'bg-teal-600 text-white shadow-sm' : isMakeupActive ? 'bg-violet-600 text-white shadow-sm' : 'bg-emerald-600 text-white shadow-sm')
           : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200';
 
-        // 套票／補堂快捷按鈕列（只在該學生有套票或待補堂，或本堂已選套票/補堂時顯示）
         const showSpecialRow = pkgStats.enabled || makeupStats.balance > 0 || isPkgActive || isMakeupActive;
 
         return `
@@ -1961,7 +1951,6 @@
               </div>
             ` : ''}
 
-            <!-- 收費級別一按切換（如由請假／套票／補堂直接按級別，自動改回對應收費出席） -->
             <div class="grid ${tierGridClass} gap-1 ${isLeave ? 'opacity-70' : ''}">
               ${tierPillsHtml}
             </div>
@@ -2039,9 +2028,6 @@
       }
     }
 
-    /**
-     * 局部刷新點名清單及統計（保留搜尋框焦點，徹底修復 iPhone 輸入自動收鍵盤）
-     */
     function refreshRollCallDynamicArea() {
       const ses = state.sessions.find(s => s.id === state.selectedSessionId);
       if (!ses) {
@@ -2091,7 +2077,7 @@
               <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
             </div>
             <h3 class="font-black text-slate-800 text-base">${mNum}月暫未建立課堂</h3>
-            <p class="text-xs text-slate-500 mt-1 mb-5">支援單堂新增，或一次過批次建立成個月嘅固定班</p>
+            <p class="text-xs text-slate-500 mt-1 mb-5">支援單堂新增、批次整月固定班或康體通貼上匯入</p>
             <div class="grid grid-cols-2 gap-2 max-w-xs mx-auto">
               <button onclick="openAddSessionModal('single')" class="bg-gradient-to-r from-amber-500 to-orange-600 text-white font-bold text-xs py-3 rounded-2xl shadow-md active:scale-95 transition">
                 + 新增單堂
@@ -2107,7 +2093,6 @@
         updateFloatingStats(parts.presentCount, parts.leaveCount, parts.totalHours, parts.sessionFee);
 
         bodyHtml = `
-          <!-- 所選課堂資訊、搜尋、班別與狀態篩選列 -->
           <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm mb-3 space-y-2.5">
             <div class="flex items-start justify-between gap-2">
               <div id="rollcall-session-summary" class="flex items-center gap-1.5 flex-wrap">
@@ -2119,7 +2104,6 @@
               </div>
             </div>
 
-            <!-- 穩定 DOM 搜尋欄（輸入時不會失去焦點） -->
             <div class="relative">
               <input id="rollcall-search-input" type="text" value="${escapeHtml(uiState.searchQuery)}" oninput="handleSearchChange(this.value)"
                 placeholder="搜尋學生姓名..."
@@ -2128,17 +2112,14 @@
                 class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold ${uiState.searchQuery ? '' : 'hidden'}">✕</button>
             </div>
 
-            <!-- 班別／群組快速篩選 -->
             <div id="rollcall-group-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar ${parts.groupFilterBarHtml ? '' : 'hidden'}">
               ${parts.groupFilterBarHtml}
             </div>
 
-            <!-- 出席／未點名／請假篩選 -->
             <div id="rollcall-filter-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               ${parts.filterBarHtml}
             </div>
 
-            <!-- 一鍵快捷點名列 -->
             <div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-100">
               <button id="rollcall-mark-all-btn" onclick="markAllVisiblePresent()"
                 class="col-span-2 py-2 px-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-extrabold active:scale-95 transition">
@@ -2178,6 +2159,155 @@
       saveCurrentChipsScroll();
       state.selectedSessionId = String(sessionId);
       syncGroupFilterWithSelectedSession();
+      persistState();
+      refreshRollCallDynamicArea();
+    }
+
+    function handleSearchChange(val) {
+      uiState.searchQuery = String(val || '');
+      refreshRollCallDynamicArea();
+    }
+
+    function clearSearchInput() {
+      uiState.searchQuery = '';
+      const inp = document.getElementById('rollcall-search-input');
+      if (inp) {
+        inp.value = '';
+        inp.focus();
+      }
+      refreshRollCallDynamicArea();
+    }
+
+    function setFilterMode(mode) {
+      uiState.filterMode = mode;
+      refreshRollCallDynamicArea();
+    }
+
+    function setRollcallGroupFilter(groupName) {
+      uiState.rollcallGroupFilter = groupName;
+      refreshRollCallDynamicArea();
+    }
+
+    function setRollcallGroupFilterByIndex(idx) {
+      const g = (window._rollcallGroupOptions || [])[idx];
+      if (g === undefined) return;
+      uiState.rollcallGroupFilter = g;
+      refreshRollCallDynamicArea();
+    }
+
+    function toggleStudentLeave(studentId) {
+      const ses = state.sessions.find(s => s.id === state.selectedSessionId);
+      const stu = state.students.find(s => s.id === studentId);
+      if (!ses || !stu) return;
+      if (!ses.records) ses.records = {};
+
+      setUndoSnapshot({ type: 'sessionRecords', sessionId: ses.id, records: deepClone(ses.records) });
+      const existing = ses.records[studentId];
+      if (isLeaveRecord(existing)) {
+        delete ses.records[studentId];
+        showToast(`已取消「${stu.name}」請假紀錄`, true);
+      } else {
+        ses.records[studentId] = {
+          status: 'leave',
+          isLeave: true,
+          leaveReason: '',
+          needsMakeup: false,
+          hours: 0,
+          fee: 0
+        };
+        showToast(`已標記「${stu.name}」預先請假（不計費）`, true);
+      }
+      persistState();
+      refreshRollCallDynamicArea();
+    }
+
+    function toggleDefaultPresence(studentId) {
+      const ses = state.sessions.find(s => s.id === state.selectedSessionId);
+      const stu = state.students.find(s => s.id === studentId);
+      if (!ses || !stu) return;
+      if (!ses.records) ses.records = {};
+
+      setUndoSnapshot({ type: 'sessionRecords', sessionId: ses.id, records: deepClone(ses.records) });
+      const existing = ses.records[studentId];
+      if (isPresentRecord(existing)) {
+        delete ses.records[studentId];
+        showToast(`已取消「${stu.name}」本堂紀錄`, true);
+      } else {
+        const pkgStats = getStudentPackageStats(stu.id);
+        if (pkgStats.enabled && pkgStats.remaining > 0) {
+          ses.records[studentId] = {
+            status: 'present',
+            hours: Number(stu.defaultHours) || 2,
+            fee: 0,
+            isTrial: false,
+            isPackage: true,
+            isMakeup: false
+          };
+          showToast(`已扣減「${stu.name}」套票 1 堂`, true);
+        } else {
+          ses.records[studentId] = {
+            status: 'present',
+            hours: Number(stu.defaultHours) || 2,
+            fee: Number(stu.defaultFee) || 150,
+            isTrial: false,
+            isPackage: false,
+            isMakeup: false
+          };
+          showToast(`已標記「${stu.name}」出席 ($${Number(stu.defaultFee) || 150})`, true);
+        }
+      }
+      persistState();
+      refreshRollCallDynamicArea();
+    }
+
+    function togglePackageDeduction(studentId) {
+      const ses = state.sessions.find(s => s.id === state.selectedSessionId);
+      const stu = state.students.find(s => s.id === studentId);
+      if (!ses || !stu) return;
+      if (!ses.records) ses.records = {};
+
+      setUndoSnapshot({ type: 'sessionRecords', sessionId: ses.id, records: deepClone(ses.records) });
+      const existing = ses.records[studentId];
+      if (isPresentRecord(existing) && existing.isPackage) {
+        delete ses.records[studentId];
+        showToast(`已取消「${stu.name}」扣套票紀錄`, true);
+      } else {
+        ses.records[studentId] = {
+          status: 'present',
+          hours: Number(stu.defaultHours) || 2,
+          fee: 0,
+          isTrial: false,
+          isPackage: true,
+          isMakeup: false
+        };
+        showToast(`已扣減「${stu.name}」套票 1 堂 ($0)`, true);
+      }
+      persistState();
+      refreshRollCallDynamicArea();
+    }
+
+    function toggleMakeupAttendance(studentId) {
+      const ses = state.sessions.find(s => s.id === state.selectedSessionId);
+      const stu = state.students.find(s => s.id === studentId);
+      if (!ses || !stu) return;
+      if (!ses.records) ses.records = {};
+
+      setUndoSnapshot({ type: 'sessionRecords', sessionId: ses.id, records: deepClone(ses.records) });
+      const existing = ses.records[studentId];
+      if (isPresentRecord(existing) && existing.isMakeup) {
+        delete ses.records[studentId];
+        showToast(`已取消「${stu.name}」補堂紀錄`, true);
+      } else {
+        ses.records[studentId] = {
+          status: 'present',
+          hours: Number(stu.defaultHours) || 2,
+          fee: 0,
+          isTrial: false,
+          isPackage: false,
+          isMakeup: true
+        };
+        showToast(`已標記「${stu.name}」本堂屬補堂 ($0)`, true);
+      }
       persistState();
       refreshRollCallDynamicArea();
     }
@@ -2454,63 +2584,6 @@
             <label class="block text-xs font-bold text-slate-600 mb-1.5">選擇體育館／場地</label>
             ${renderVenuePickerHtml('batch', defaultVenue)}
           </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">上課時間（選填）</label>
-              <input type="text" id="modal-session-time" placeholder="例如：18:00-20:00"
-                class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-medium focus:outline-none focus:border-orange-500" />
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1.5">選擇體育館／場地</label>
-            ${renderVenuePickerHtml('modal-session', '天水圍體育館')}
-          </div>
-          ${groups.length > 0 ? `
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1.5">對應班別（選填）</label>
-              <select id="modal-session-group" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold bg-white">
-                ${groupOptionsHtml}
-              </select>
-            </div>
-          ` : ''}
-          <button onclick="createSession()" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-3 rounded-2xl shadow-lg shadow-orange-600/20 transition">
-            建立課堂並開始點名
-          </button>
-        </div>
-
-        <!-- 批次建立整月課堂表單 -->
-        <div id="ses-panel-batch" class="space-y-3.5 ${mode === 'batch' ? '' : 'hidden'}">
-          <div class="grid grid-cols-1 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1.5">目標月份</label>
-              <input type="month" id="batch-month" value="${state.currentMonth}" onchange="updateBatchPreview()"
-                class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-orange-500" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">固定時間（選填）</label>
-              <input type="text" id="batch-time" placeholder="例如：19:00-21:00" oninput="updateBatchPreview()"
-                class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-medium focus:outline-none focus:border-orange-500" />
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1.5">選擇逢星期幾（可多選）</label>
-            <div class="grid grid-cols-7 gap-1" id="batch-weekdays">
-              ${[
-                { d: 1, t: '一' }, { d: 2, t: '二' }, { d: 3, t: '三' },
-                { d: 4, t: '四' }, { d: 5, t: '五' }, { d: 6, t: '六' }, { d: 0, t: '日' }
-              ].map(w => `
-                <button type="button" data-weekday="${w.d}" onclick="toggleBatchWeekday(this)"
-                  class="py-2 rounded-xl border text-xs font-black transition ${
-                    (w.d === 2 || w.d === 6)
-                      ? 'bg-orange-600 text-white border-orange-600'
-                      : 'bg-slate-50 text-slate-600 border-slate-200'
-                  }">${w.t}</button>
-              `).join('')}
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1.5">選擇體育館／場地</label>
-            ${renderVenuePickerHtml('batch', '天水圍體育館')}
-          </div>
           ${groups.length > 0 ? `
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1.5">對應班別（選填）</label>
@@ -2565,15 +2638,15 @@
               <button type="button" onclick="toggleAllSmartPlayItems(true)" class="text-[11px] font-bold text-orange-600">全選新場次</button>
             </div>
             <div id="sp-preview-list" class="space-y-2 max-h-60 overflow-y-auto pr-0.5"></div>
-      saveCurrentChipsScroll();
-      state.currentMonth = monthVal;
-      state.selectedSessionId = firstId;
-      syncGroupFilterWithSelectedSession();
-      persistState();
-      closeModal();
-      showToast(`已批次建立 ${toCreate.length} 堂課`);
-      renderApp();
-      scrollSelectedChipIntoView('smooth');
+            <button type="button" onclick="importParsedSmartPlaySessions()"
+              class="w-full bg-orange-600 hover:bg-orange-700 text-white font-black py-3 rounded-2xl text-xs shadow-md transition">
+              匯入已勾選場次
+            </button>
+          </div>
+        </div>
+      `);
+
+      if (mode === 'batch') updateBatchPreview();
     }
 
     function switchSessionModalTab(mode) {
@@ -2687,6 +2760,7 @@
         });
       });
 
+      saveCurrentChipsScroll();
       state.currentMonth = monthVal;
       state.selectedSessionId = firstId;
       syncGroupFilterWithSelectedSession();
@@ -2694,6 +2768,7 @@
       closeModal();
       showToast(`已批次建立 ${toCreate.length} 堂課`);
       renderApp();
+      scrollSelectedChipIntoView('smooth');
     }
 
     /**
@@ -2830,7 +2905,6 @@
 
       flushPending();
 
-      // 去重
       const seen = new Set();
       return rawItems.filter(it => {
         const key = `${it.date}_${it.timeSlot}_${it.label}`;
@@ -3175,7 +3249,7 @@
     function calculateMonthlyBills(targetMonth = state.currentMonth) {
       const monthSessions = state.sessions
         .filter(s => (s.month || (s.date ? s.date.slice(0, 7) : '')) === targetMonth)
-        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+        .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.timeSlot || '').localeCompare(b.timeSlot || ''));
 
       const studentRecords = {};
       const studentLeaves = {};
@@ -3187,6 +3261,7 @@
             if (!studentLeaves[stuId]) studentLeaves[stuId] = [];
             studentLeaves[stuId].push({
               date: ses.date,
+              timeSlot: ses.timeSlot || '',
               shortDate: formatShortDate(ses.date),
               label: ses.label || '體育館',
               reason: String(rec.leaveReason || '').trim(),
@@ -3198,6 +3273,7 @@
             if (!studentRecords[stuId]) studentRecords[stuId] = [];
             studentRecords[stuId].push({
               date: ses.date,
+              timeSlot: ses.timeSlot || '',
               shortDate: formatShortDate(ses.date),
               label: ses.label || '體育館',
               opt,
@@ -3213,7 +3289,6 @@
       state.students.forEach(stu => {
         const records = studentRecords[stu.id] || [];
         const leaves = studentLeaves[stu.id] || [];
-        // 已封存學生但該月沒有任何紀錄時，不產生空帳單
         if (stu.archived && records.length === 0 && leaves.length === 0) return;
 
         const groupName = (stu.siblingGroup || '').trim();
@@ -3254,6 +3329,7 @@
           bill.details.push({
             studentName: stu.name,
             date: rec.date,
+            timeSlot: rec.timeSlot,
             shortDate: rec.shortDate,
             label: rec.label,
             opt: rec.opt,
@@ -3267,6 +3343,7 @@
           bill.leaveDetails.push({
             studentName: stu.name,
             date: lv.date,
+            timeSlot: lv.timeSlot,
             shortDate: lv.shortDate,
             label: lv.label,
             reason: lv.reason,
@@ -3281,8 +3358,8 @@
           if (b.isMerged) {
             b.displayName = b.members.join(', ');
           }
-          b.details.sort((a, bItem) => a.date.localeCompare(bItem.date));
-          b.leaveDetails.sort((a, bItem) => a.date.localeCompare(bItem.date));
+          b.details.sort((a, bItem) => a.date.localeCompare(bItem.date) || (a.timeSlot || '').localeCompare(bItem.timeSlot || ''));
+          b.leaveDetails.sort((a, bItem) => a.date.localeCompare(bItem.date) || (a.timeSlot || '').localeCompare(bItem.timeSlot || ''));
           return b;
         });
     }
@@ -3297,8 +3374,9 @@
       } else {
         const lines = bill.details.map(d => {
           const who = bill.isMerged ? `[${d.studentName}] ` : '';
+          const timeStr = d.timeSlot ? ` ${d.timeSlot}` : '';
           const loc = d.label && d.label !== '體育館' ? ` (${d.label})` : '';
-          return `• ${d.shortDate}${loc}：${who}${d.opt.shortLabel}`;
+          return `• ${d.shortDate}${timeStr}${loc}：${who}${d.opt.shortLabel}`;
         }).join('\n');
 
         const leaveLine = bill.leaveDetails && bill.leaveDetails.length > 0
@@ -3394,9 +3472,10 @@
 
         const detailItemsHtml = bill.details.map(d => {
           const who = bill.isMerged ? `<span class="font-bold text-slate-800">${escapeHtml(d.studentName)}</span> ` : '';
+          const timeStr = d.timeSlot ? ` ${escapeHtml(d.timeSlot)}` : '';
           return `
             <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 last:border-0">
-              <div>${who}<span class="text-slate-600">${d.shortDate} (${escapeHtml(d.label)})</span></div>
+              <div>${who}<span class="text-slate-600">${d.shortDate}${timeStr} (${escapeHtml(d.label)})</span></div>
               <span class="font-bold ${d.isPackage ? 'text-teal-700' : d.isMakeup ? 'text-violet-700' : 'text-slate-800'}">${escapeHtml(d.opt.shortLabel)}</span>
             </div>
           `;
@@ -3404,9 +3483,10 @@
 
         const leaveItemsHtml = (bill.leaveDetails || []).map(lv => {
           const who = bill.isMerged ? `<span class="font-bold text-rose-800">${escapeHtml(lv.studentName)}</span> ` : '';
+          const timeStr = lv.timeSlot ? ` ${escapeHtml(lv.timeSlot)}` : '';
           return `
             <div class="flex items-center justify-between text-xs py-1.5 border-b border-rose-100 last:border-0">
-              <div>${who}<span class="text-rose-700">${lv.shortDate} (${escapeHtml(lv.label)})${lv.reason ? ` · ${escapeHtml(lv.reason)}` : ''}${lv.needsMakeup ? ' · 待補' : ''}</span></div>
+              <div>${who}<span class="text-rose-700">${lv.shortDate}${timeStr} (${escapeHtml(lv.label)})${lv.reason ? ` · ${escapeHtml(lv.reason)}` : ''}${lv.needsMakeup ? ' · 待補' : ''}</span></div>
               <span class="font-bold text-rose-600">請假 $0</span>
             </div>
           `;
@@ -3443,7 +3523,6 @@
 
               <div class="text-right shrink-0">
                 <div class="text-xl font-black text-slate-900">$${bill.totalFee.toLocaleString()}</div>
-                <!-- 改用索引存取，防止群組名稱含引號等特殊字元導致按鍵失效 -->
                 <button onclick="toggleBillPaidByIdx(${idx})"
                   class="mt-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold transition active:scale-95 ${
                     isPaid
@@ -3505,7 +3584,6 @@
             </div>
           ` : ''}
 
-          <!-- 月結總覽卡片 -->
           <div class="bg-slate-900 text-white rounded-3xl p-4 shadow-lg">
             <div class="flex items-center justify-between mb-3">
               <span class="text-xs font-bold text-slate-300">${monthLabel} 學費總覽</span>
@@ -3562,7 +3640,6 @@
             </div>
           </div>
 
-          <!-- 未收款／已收款篩選列 -->
           <div class="flex items-center gap-1.5">
             <button onclick="setBillingFilter('all')" class="flex-1 py-2 rounded-2xl text-xs font-bold border transition ${uiState.billingFilter === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}">
               全部 (${allBills.length})
@@ -3811,7 +3888,6 @@
       rows.push({ label: '銀行入數', value: state.settings.bankInfo || '請於設定填寫或匯入備份檔', font: fontRegular });
       rows.push({ label: 'PayMe', value: state.settings.paymeUrl || '請於設定填寫或匯入備份檔', font: fontLink, isLink: Boolean(state.settings.paymeUrl) });
 
-      // 預先計算每一行需要嘅高度（防文字／PayMe 網址凸出框外）
       const measuredRows = rows.map(r => {
         ctx.font = r.font;
         const lines = wrapCanvasText(ctx, r.value, textMaxW);
@@ -3842,25 +3918,20 @@
       }
 
       measuredRows.forEach(r => {
-        // 左側欄位底色
         ctx.fillStyle = '#F8FAFC';
         ctx.fillRect(padding, y, col1Width, r.height);
-        // 右側數值底色
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(padding + col1Width, y, valColWidth, r.height);
 
-        // 邊框
         ctx.strokeStyle = '#CBD5E1';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(padding, y, col1Width, r.height);
         ctx.strokeRect(padding + col1Width, y, valColWidth, r.height);
 
-        // 左側標題垂直置中
         ctx.fillStyle = '#0F172A';
         ctx.font = 'bold 21px -apple-system, "PingFang HK", "Microsoft JhengHei", sans-serif';
         ctx.fillText(r.label, padding + 16, y + Math.round(r.height / 2) + 7);
 
-        // 右側數值多行繪製
         ctx.font = r.font;
         const textBlockH = r.lines.length * lineHeight;
         let lineY = y + Math.round((r.height - textBlockH) / 2) + 21;
@@ -3905,7 +3976,6 @@
           <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
         </div>
 
-        <!-- 圖片顯示明細勾選 -->
         <div class="grid grid-cols-2 gap-1.5 mb-3 text-[11px]">
           <label class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 cursor-pointer">
             <input type="checkbox" ${opts.showMonth ? 'checked' : ''} onchange="toggleReceiptOption('showMonth', this.checked)" class="accent-orange-600" />
@@ -4047,11 +4117,10 @@
       const org = sanitizeFilename(state.settings.orgName || 'JTI');
       const reg = sanitizeFilename(state.settings.regionLabel || '學費');
       a.download = `${org}_${reg}_${state.currentMonth}學費表.csv`;
-      // 先掛載至 DOM 確保 iPhone Safari 與 Firefox 均穩定觸發下載
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('已匯出本月完整 CSV');
     }
 
@@ -4128,7 +4197,6 @@
         `;
       }).join('');
 
-      // 學生出席率明細計算
       const scopedSessions = uiState.reportRange === 'month'
         ? state.sessions.filter(s => (s.month || (s.date ? s.date.slice(0, 7) : '')) === state.currentMonth)
         : state.sessions.filter(s => (s.month || (s.date ? s.date.slice(0, 7) : '')).startsWith(`${year}-`));
@@ -4212,7 +4280,6 @@
 
       return `
         <div class="animate-fade-in space-y-3.5">
-          <!-- 年度總覽與收入長條圖 -->
           <div class="bg-slate-900 text-white rounded-3xl p-4 shadow-lg">
             <div class="flex items-center justify-between mb-3">
               <div>
@@ -4243,7 +4310,6 @@
               <span>${annualLeave} 請假人次</span>
             </div>
 
-            <!-- 12個月長條圖 -->
             <div class="h-32 flex items-end justify-between gap-1 pt-2 px-1 border-b border-white/10 pb-1">
               ${barsHtml}
             </div>
@@ -4259,7 +4325,6 @@
             ` : ''}
           </div>
 
-          <!-- 學生出席率報表 -->
           <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-3">
             <div class="flex items-center justify-between gap-2">
               <h3 class="font-black text-base text-slate-900">學生出席率報表</h3>
@@ -4345,11 +4410,10 @@
       a.href = url;
       const org = sanitizeFilename(state.settings.orgName || 'JTI');
       a.download = `${org}_${year}年度收入報表.csv`;
-      // 先掛載至 DOM 確保 iPhone Safari 與 Firefox 均穩定觸發下載
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast(`已匯出 ${year} 年度收入 CSV`);
     }
 
@@ -4414,7 +4478,6 @@
 
       return `
         <div class="animate-fade-in space-y-4">
-          <!-- 私人備份檔匯入／匯出 + 距離上次備份天數提醒 -->
           <div class="bg-slate-900 text-white rounded-3xl p-4 shadow-lg space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-2">
@@ -4438,7 +4501,6 @@
             </div>
           </div>
 
-          <!-- 機構與收款設定 -->
           <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm">
             <h3 class="font-black text-base text-slate-900 mb-3">收款資料及機構設定</h3>
             <div class="space-y-3 text-xs">
@@ -4475,7 +4537,6 @@
             </div>
           </div>
 
-          <!-- 班別／分組標籤管理 -->
           <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-2.5">
             <h3 class="font-black text-base text-slate-900">班別／分組標籤</h3>
             <p class="text-[11px] text-slate-500">可為學生同課堂加上分組（例如：星期二組、校隊、初階班），方便點名時只睇該組學生。</p>
@@ -4494,7 +4555,6 @@
             </div>
           </div>
 
-          <!-- 常用課堂時間設定（免手打，直接點選套用） -->
           <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <div>
@@ -4527,7 +4587,6 @@
             </div>
           </div>
 
-          <!-- 兄弟姊妹／家庭關係配對管理（免手打，一按合併帳單） -->
           <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <div>
@@ -4563,7 +4622,6 @@
             </div>
           </div>
 
-          <!-- 自訂收費級別管理 -->
           <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-2.5">
             <div class="flex items-center justify-between">
               <h3 class="font-black text-base text-slate-900">自訂收費級別 (${tiers.length})</h3>
@@ -4586,7 +4644,6 @@
             </div>
           </div>
 
-          <!-- 學生名單管理（現役 + 封存） -->
           <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-3">
             <div class="flex items-center justify-between">
               <h3 class="font-black text-base text-slate-900">現役學生 (${activeStudents.length}人)</h3>
@@ -4613,7 +4670,6 @@
             ` : ''}
           </div>
 
-          <!-- 本機安全與資料清空 -->
           <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-3">
             <h3 class="font-black text-sm text-slate-900">本機私隱與安全控制</h3>
 
@@ -4741,9 +4797,6 @@
       renderApp();
     }
 
-    /**
-     * 家庭／兄弟姊妹配對彈窗與操作（免手打）
-     */
     function openPairSiblingsModal() {
       const candidates = state.students.filter(s => !s.archived);
       if (candidates.length < 2) {
@@ -4834,7 +4887,6 @@
         return;
       }
 
-      // 如其中一位學生已有群組，沿用該群組名稱避免影響過往收款狀態
       const selectedStudents = state.students.filter(s => st.selectedIds.includes(s.id));
       const existingGroup = selectedStudents.map(s => String(s.siblingGroup || '').trim()).find(Boolean);
       const groupName = existingGroup || generateFamilyGroupId();
@@ -4874,9 +4926,6 @@
       renderApp();
     }
 
-    /**
-     * 自訂收費級別彈窗 (新增 / 編輯 / 刪除)
-     */
     function openTierModal(idx) {
       const tiers = getPricingTiers();
       const isEdit = idx >= 0 && tiers[idx];
@@ -4965,9 +5014,6 @@
       renderApp();
     }
 
-    /**
-     * 本機密碼鎖 & 清空資料
-     */
     function openSetPinModal() {
       openModal(`
         <div class="flex items-center justify-between mb-4">
@@ -5051,7 +5097,6 @@
         presetTierOptions.unshift(`<option value="${currentDefaultKey}" selected>${stu.defaultHours}小時 $${stu.defaultFee}</option>`);
       }
 
-      // 初始化免手打兄弟姊妹選擇狀態
       const otherStudents = state.students.filter(s => !isEdit || s.id !== stu.id);
       const currentGroup = String(stu.siblingGroup || '').trim();
       const linkedIds = currentGroup
@@ -5135,7 +5180,6 @@
             </select>
           </div>
 
-          <!-- 免手打兄弟姊妹選擇器 -->
           <div id="stu-sib-picker-box" class="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
             ${renderSiblingPickerInner()}
           </div>
@@ -5145,7 +5189,6 @@
             <input type="tel" id="stu-form-phone" value="${escapeHtml(stu.parentPhone || '')}" placeholder="例如：8位數香港電話（留空則手動選聯絡人）" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-medium" />
           </div>
 
-          <!-- 班別標籤 -->
           <div>
             <label class="block font-bold text-slate-600 mb-1">所屬班別／分組（選填，可多選或自填）</label>
             ${allGroups.length > 0 ? `
@@ -5161,7 +5204,6 @@
             <input type="text" id="stu-form-new-group" placeholder="新增自訂班別（用逗號分隔多個）" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs" />
           </div>
 
-          <!-- 套票扣堂設定 -->
           <div class="p-3 rounded-2xl bg-teal-50/70 border border-teal-200 space-y-2">
             <label class="flex items-center justify-between cursor-pointer">
               <div>
@@ -5183,7 +5225,6 @@
           </div>
 
           ${isEdit ? `
-            <!-- 補堂餘額微調 -->
             <div class="p-3 rounded-2xl bg-violet-50/70 border border-violet-200 flex items-center justify-between gap-2">
               <div>
                 <div class="font-black text-violet-900">待補堂餘額微調</div>
@@ -5296,13 +5337,11 @@
         return;
       }
 
-      // 優先沿用目標學生原本群組或已選學生嘅現有群組，保障收款紀錄穩定
       const existingGroup =
         (st.originalGroup && st.originalGroup.trim()) ||
         linkedStudents.map(s => String(s.siblingGroup || '').trim()).find(Boolean) ||
         generateFamilyGroupId();
 
-      // 如原屬呢組嘅人今次被取消勾選，將其移出群組
       state.students.forEach(s => {
         if (s.id !== targetStu.id && s.siblingGroup === existingGroup && !selectedIds.includes(s.id)) {
           s.siblingGroup = '';
@@ -5326,7 +5365,6 @@
       const addedGroups = newGroupRaw ? newGroupRaw.split(/[,，、/]/).map(g => g.trim()).filter(Boolean) : [];
       const mergedGroups = Array.from(new Set([...checkedGroups, ...addedGroups]));
 
-      // 將新建立嘅班別標籤順手加入系統標籤庫
       if (addedGroups.length > 0) {
         if (!Array.isArray(state.settings.groups)) state.settings.groups = [];
         addedGroups.forEach(g => {
