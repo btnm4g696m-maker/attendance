@@ -540,6 +540,274 @@
 
     /**
      * =========================================================================
+     * 2.6 常用課堂時間預設清單與免手打時間選擇器（純公開時段，不含個人資料）
+     * =========================================================================
+     */
+    const DEFAULT_TIME_PRESETS = [
+      '09:00-11:00',
+      '10:00-12:00',
+      '11:00-13:00',
+      '14:00-16:00',
+      '15:00-17:00',
+      '16:00-18:00',
+      '17:00-19:00',
+      '18:00-20:00',
+      '19:00-21:00',
+      '20:00-22:00'
+    ];
+
+    function getClockOptions() {
+      const opts = [];
+      for (let h = 7; h <= 23; h++) {
+        opts.push(`${String(h).padStart(2, '0')}:00`);
+        if (h < 23) opts.push(`${String(h).padStart(2, '0')}:30`);
+      }
+      return opts;
+    }
+
+    function normalizeTimePresets(raw) {
+      if (!Array.isArray(raw)) return deepClone(DEFAULT_TIME_PRESETS);
+      return Array.from(new Set(raw.map(t => String(t || '').trim()).filter(Boolean)))
+        .sort((a, b) => a.localeCompare(b));
+    }
+
+    function getTimePresets() {
+      if (state.settings && Array.isArray(state.settings.timePresets)) {
+        return state.settings.timePresets;
+      }
+      return DEFAULT_TIME_PRESETS;
+    }
+
+    function parseTimeRangeValue(val) {
+      const m = String(val || '').trim().match(/^(\d{1,2}:\d{2})\s*(?:-|–|—|~|至)\s*(\d{1,2}:\d{2})$/);
+      if (!m) return { start: '', end: '' };
+      const pad = t => {
+        const [hh, mm] = t.split(':');
+        return `${String(parseInt(hh, 10)).padStart(2, '0')}:${String(parseInt(mm, 10)).padStart(2, '0')}`;
+      };
+      return { start: pad(m[1]), end: pad(m[2]) };
+    }
+
+    function renderTimePresetChipsHtml(prefix, currentValue) {
+      const current = String(currentValue || '').trim();
+      const presets = getTimePresets();
+      const presetBtns = presets.map((slot, idx) => {
+        const isActive = current === slot;
+        return `
+          <button type="button" data-time-slot="${escapeHtml(slot)}" onclick="selectTimePresetByIdx('${prefix}', ${idx})"
+            class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 whitespace-nowrap ${
+              isActive
+                ? 'bg-orange-600 text-white border-orange-600 shadow-sm'
+                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+            }">
+            ${escapeHtml(slot)}
+          </button>
+        `;
+      }).join('');
+
+      return `
+        ${presetBtns}
+        <button type="button" data-time-slot="" onclick="selectTimePresetByIdx('${prefix}', -1)"
+          class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 whitespace-nowrap ${
+            current === ''
+              ? 'bg-slate-700 text-white border-slate-700'
+              : 'bg-white hover:bg-slate-50 text-slate-500 border-slate-200'
+          }">
+          不填時間
+        </button>
+      `;
+    }
+
+    function renderTimePickerHtml(prefix, currentValue) {
+      const current = String(currentValue || '').trim();
+      const parsed = parseTimeRangeValue(current);
+      const clocks = getClockOptions();
+      const presets = getTimePresets();
+      const showSaveBtn = Boolean(current && !presets.includes(current));
+
+      const buildClockOpts = (selected) => {
+        const arr = [`<option value="" ${!selected ? 'selected' : ''}>選擇</option>`];
+        if (selected && !clocks.includes(selected)) {
+          arr.push(`<option value="${escapeHtml(selected)}" selected>${escapeHtml(selected)}</option>`);
+        }
+        clocks.forEach(c => {
+          arr.push(`<option value="${c}" ${selected === c ? 'selected' : ''}>${c}</option>`);
+        });
+        return arr.join('');
+      };
+
+      return `
+        <div class="space-y-2" data-time-picker="${prefix}">
+          <!-- 常用時段一按即選（可於「學生設定」自訂增減） -->
+          <div class="flex flex-wrap gap-1.5" data-time-presets-wrap="${prefix}">
+            ${renderTimePresetChipsHtml(prefix, current)}
+          </div>
+
+          <!-- 免手打：開始／結束時間下拉選擇器 -->
+          <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+            <select id="${prefix}-time-start" onchange="onTimeSelectChange('${prefix}', 'start')"
+              class="w-full min-w-0 border border-slate-200 bg-slate-50 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-orange-500">
+              ${buildClockOpts(parsed.start)}
+            </select>
+            <span class="text-[11px] font-bold text-slate-400">至</span>
+            <select id="${prefix}-time-end" onchange="onTimeSelectChange('${prefix}', 'end')"
+              class="w-full min-w-0 border border-slate-200 bg-slate-50 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-orange-500">
+              ${buildClockOpts(parsed.end)}
+            </select>
+          </div>
+
+          <!-- 已選時間顯示及一鍵存為常用 -->
+          <div class="flex items-center gap-1.5">
+            <input type="text" id="${prefix}-time" value="${escapeHtml(current)}"
+              oninput="onTimeInputManual('${prefix}', this.value)"
+              placeholder="點選上方時段或下拉選擇（選填）"
+              class="flex-1 min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold focus:outline-none focus:border-orange-500" />
+            <button type="button" data-save-time-btn="${prefix}" onclick="saveTimePresetFromInput('${prefix}')"
+              class="shrink-0 px-2.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold transition ${showSaveBtn ? '' : 'hidden'}">
+              + 存為常用
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function ensureSelectHasOption(sel, val) {
+      if (!sel || !val) return;
+      const exists = Array.from(sel.options).some(opt => opt.value === val);
+      if (!exists) {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = val;
+        sel.appendChild(opt);
+      }
+    }
+
+    function syncTimePickerHighlight(prefix, currentVal) {
+      const wrap = document.querySelector(`[data-time-picker="${prefix}"]`);
+      if (!wrap) return;
+      const val = String(currentVal || '').trim();
+      wrap.querySelectorAll('button[data-time-slot]').forEach(btn => {
+        const slot = btn.dataset.timeSlot;
+        const isActive = slot === val;
+        if (slot === '') {
+          btn.className = `px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 whitespace-nowrap ${
+            isActive
+              ? 'bg-slate-700 text-white border-slate-700'
+              : 'bg-white hover:bg-slate-50 text-slate-500 border-slate-200'
+          }`;
+        } else {
+          btn.className = `px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition active:scale-95 whitespace-nowrap ${
+            isActive
+              ? 'bg-orange-600 text-white border-orange-600 shadow-sm'
+              : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+          }`;
+        }
+      });
+
+      const saveBtn = wrap.querySelector(`[data-save-time-btn="${prefix}"]`);
+      if (saveBtn) {
+        saveBtn.classList.toggle('hidden', !val || getTimePresets().includes(val));
+      }
+    }
+
+    function selectTimePresetByIdx(prefix, idx) {
+      const inp = document.getElementById(`${prefix}-time`);
+      const startEl = document.getElementById(`${prefix}-time-start`);
+      const endEl = document.getElementById(`${prefix}-time-end`);
+      const val = idx === -1 ? '' : (getTimePresets()[idx] || '');
+      if (inp) inp.value = val;
+      const parsed = parseTimeRangeValue(val);
+      if (startEl) {
+        ensureSelectHasOption(startEl, parsed.start);
+        startEl.value = parsed.start;
+      }
+      if (endEl) {
+        ensureSelectHasOption(endEl, parsed.end);
+        endEl.value = parsed.end;
+      }
+      syncTimePickerHighlight(prefix, val);
+      if (prefix === 'batch') updateBatchPreview();
+    }
+
+    function onTimeSelectChange(prefix, changedWhich) {
+      const inp = document.getElementById(`${prefix}-time`);
+      const startEl = document.getElementById(`${prefix}-time-start`);
+      const endEl = document.getElementById(`${prefix}-time-end`);
+      if (!inp || !startEl || !endEl) return;
+
+      let start = startEl.value;
+      let end = endEl.value;
+
+      if (changedWhich === 'start' && start) {
+        const [sh, sm] = start.split(':').map(Number);
+        if (!end || end <= start) {
+          const autoEndH = Math.min(23, sh + 2);
+          const autoEndM = autoEndH === 23 ? 0 : sm;
+          const autoEnd = `${String(autoEndH).padStart(2, '0')}:${String(autoEndM).padStart(2, '0')}`;
+          if (autoEnd > start) {
+            end = autoEnd;
+            ensureSelectHasOption(endEl, end);
+            endEl.value = end;
+          }
+        }
+      } else if (changedWhich === 'end' && start && end && end <= start) {
+        showToast('結束時間須遲於開始時間', false, true);
+        return;
+      }
+
+      if (start && end && end > start) {
+        inp.value = `${start}-${end}`;
+      } else if (!start && !end) {
+        inp.value = '';
+      }
+      syncTimePickerHighlight(prefix, inp.value);
+      if (prefix === 'batch') updateBatchPreview();
+    }
+
+    function onTimeInputManual(prefix, val) {
+      const clean = String(val || '').trim();
+      const parsed = parseTimeRangeValue(clean);
+      const startEl = document.getElementById(`${prefix}-time-start`);
+      const endEl = document.getElementById(`${prefix}-time-end`);
+      if (parsed.start && parsed.end) {
+        if (startEl) {
+          ensureSelectHasOption(startEl, parsed.start);
+          startEl.value = parsed.start;
+        }
+        if (endEl) {
+          ensureSelectHasOption(endEl, parsed.end);
+          endEl.value = parsed.end;
+        }
+      }
+      syncTimePickerHighlight(prefix, clean);
+      if (prefix === 'batch') updateBatchPreview();
+    }
+
+    function saveTimePresetFromInput(prefix) {
+      const inp = document.getElementById(`${prefix}-time`);
+      const val = inp ? inp.value.trim() : '';
+      if (!val) {
+        showToast('請先選擇或輸入課堂時間', false, true);
+        return;
+      }
+      if (!Array.isArray(state.settings.timePresets)) {
+        state.settings.timePresets = deepClone(DEFAULT_TIME_PRESETS);
+      }
+      if (!state.settings.timePresets.includes(val)) {
+        state.settings.timePresets.push(val);
+        state.settings.timePresets.sort((a, b) => a.localeCompare(b));
+        persistState();
+      }
+      const presetWrap = document.querySelector(`[data-time-presets-wrap="${prefix}"]`);
+      if (presetWrap) {
+        presetWrap.innerHTML = renderTimePresetChipsHtml(prefix, val);
+      }
+      syncTimePickerHighlight(prefix, val);
+      showToast(`已儲存常用時間「${val}」`);
+    }
+
+    /**
+     * =========================================================================
      * 3. 學生群組、兄弟姊妹關係、補堂餘額、套票餘額與收款狀態輔助函式
      * =========================================================================
      */
@@ -702,6 +970,7 @@
           mergeSiblings: true,
           pricingTiers: deepClone(DEFAULT_PRICING_TIERS),
           groups: [],
+          timePresets: deepClone(DEFAULT_TIME_PRESETS),
           siblingMeta: {},
           receiptOptions: {
             showMonth: true,
@@ -780,6 +1049,7 @@
       reportSelectedMonth: null,
       showArchivedStudents: false,
       expandedBillKeys: {},
+      chipsScrollLeftByMonth: {},
       pinBuffer: ''
     };
 
@@ -804,6 +1074,7 @@
                   ? pSet.pricingTiers
                   : deepClone(DEFAULT_PRICING_TIERS),
                 groups: Array.isArray(pSet.groups) ? pSet.groups : [],
+                timePresets: normalizeTimePresets(pSet.timePresets),
                 siblingMeta: (pSet.siblingMeta && typeof pSet.siblingMeta === 'object') ? deepClone(pSet.siblingMeta) : {},
                 receiptOptions: {
                   ...state.settings.receiptOptions,
@@ -817,6 +1088,27 @@
           }
         } catch (e) {}
       }
+
+      uiState.reportYear = parseInt(state.currentMonth.slice(0, 4), 10) || new Date().getFullYear();
+      ensureValidSelectedSession();
+      syncGroupFilterWithSelectedSession();
+      checkPinLockOnLoad();
+      updateStorageBanner();
+      renderApp();
+    }
+
+    function persistState() {
+      return safeSetStorage(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function getSessionsForCurrentMonth() {
+      return state.sessions
+        .filter(s => {
+          const m = s.month || (s.date ? s.date.slice(0, 7) : '');
+          return m === state.currentMonth;
+        })
+        .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.timeSlot || '').localeCompare(b.timeSlot || '') || (a.id || '').localeCompare(b.id || ''));
+    }
 
       uiState.reportYear = parseInt(state.currentMonth.slice(0, 4), 10) || new Date().getFullYear();
       ensureValidSelectedSession();
@@ -1114,7 +1406,23 @@
           ? importedSettings.pricingTiers
           : deepClone(DEFAULT_PRICING_TIERS),
         groups: Array.isArray(importedSettings.groups) ? importedSettings.groups : [],
+        timePresets: normalizeTimePresets(importedSettings.timePresets),
         siblingMeta: (importedSettings.siblingMeta && typeof importedSettings.siblingMeta === 'object') ? deepClone(importedSettings.siblingMeta) : {},
+        receiptOptions: {
+          showMonth: true,
+          showClassCount: true,
+          showDates: true,
+          showLeaveNote: true,
+          ...(importedSettings.receiptOptions || {})
+        }
+      };
+
+      state.students = data.students.map(normalizeStudentObject);
+      state.sessions = data.sessions.map(normalizeSessionObject);
+      state.paidStatus = normalizePaidStatusMap(data.paidStatus);
+      state.lastBackupAt = data.lastBackupAt || data.exportedAt || new Date().toISOString();
+      uiState.chipsScrollLeftByMonth = {};
+
         receiptOptions: {
           showMonth: true,
           showClassCount: true,
@@ -1269,6 +1577,7 @@
     }
 
     function changeMonth(delta) {
+      saveCurrentChipsScroll();
       const [yearStr, monthStr] = state.currentMonth.split('-');
       let year = parseInt(yearStr, 10);
       let month = parseInt(monthStr, 10) + delta;
@@ -1288,108 +1597,142 @@
     }
 
     function switchTab(tabName) {
+      saveCurrentChipsScroll();
       uiState.activeTab = tabName;
       renderApp();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function updateHeaderAndNav() {
-      document.getElementById('header-period-display').textContent = uiState.activeTab === 'reports'
-        ? `${uiState.reportYear}全年`
-        : formatMonthLabel(state.currentMonth);
+    function handleChipsScroll(el) {
+      if (!el || !el.dataset.month || el.dataset.restoring === '1') return;
+      uiState.chipsScrollLeftByMonth[el.dataset.month] = el.scrollLeft;
+    }
 
-      const hasData = state.students.length > 0;
-      document.getElementById('header-sub-label').textContent = hasData
-        ? `${state.settings.orgName || 'JTI'} • ${state.settings.regionLabel || '本機私隱模式'}`
-        : '資料僅存本機 • 零雲端洩漏';
+    function saveCurrentChipsScroll() {
+      const el = document.getElementById('rollcall-session-chips');
+      if (!el || !el.dataset.month || el.dataset.restoring === '1') return;
+      uiState.chipsScrollLeftByMonth[el.dataset.month] = el.scrollLeft;
+    }
 
-      const navMap = {
-        rollcall: document.getElementById('nav-rollcall'),
-        billing: document.getElementById('nav-billing'),
-        reports: document.getElementById('nav-reports'),
-        settings: document.getElementById('nav-settings')
-      };
+    function restoreChipsScroll() {
+      const el = document.getElementById('rollcall-session-chips');
+      if (!el) return;
+      const monthKey = el.dataset.month || state.currentMonth;
+      const targetLeft = Number(uiState.chipsScrollLeftByMonth[monthKey]) || 0;
+      el.dataset.restoring = '1';
+      el.scrollLeft = targetLeft;
+      requestAnimationFrame(() => {
+        const el2 = document.getElementById('rollcall-session-chips');
+        if (el2 && el2.dataset.month === monthKey) {
+          el2.scrollLeft = targetLeft;
+          setTimeout(() => {
+            if (el2) delete el2.dataset.restoring;
+          }, 60);
+        }
+      });
+    }
 
-      Object.entries(navMap).forEach(([key, el]) => {
-        if (!el) return;
-        if (key === uiState.activeTab) {
-          el.className = 'flex flex-col items-center justify-center space-y-1 text-orange-600 font-bold transition';
+    function scrollSelectedChipIntoView(behavior = 'smooth') {
+      if (!state.selectedSessionId) return;
+      requestAnimationFrame(() => {
+        const chipsEl = document.getElementById('rollcall-session-chips');
+        if (!chipsEl) return;
+        const targetBtn = Array.from(chipsEl.querySelectorAll('button[data-session-id]'))
+          .find(b => b.dataset.sessionId === state.selectedSessionId);
+        if (targetBtn) {
+          targetBtn.scrollIntoView({ behavior, inline: 'center', block: 'nearest' });
+          setTimeout(() => saveCurrentChipsScroll(), 260);
+        }
+      });
+    }
+
+    function getSessionChipViewData(ses) {
+      const isSelected = ses.id === state.selectedSessionId;
+      const recs = Object.entries(ses.records || {});
+      let presentCount = 0;
+      let leaveCount = 0;
+      let sesFee = 0;
+
+      recs.forEach(([stuId, rec]) => {
+        if (!rec || !state.students.some(st => st.id === stuId)) return;
+        if (isLeaveRecord(rec)) {
+          leaveCount++;
         } else {
-          el.className = 'flex flex-col items-center justify-center space-y-1 text-slate-400 hover:text-slate-600 font-medium transition';
+          presentCount++;
+          sesFee += Number(rec.fee) || 0;
         }
       });
 
-      const floatingBar = document.getElementById('rollcall-floating-bar');
-      if (uiState.activeTab === 'rollcall' && state.selectedSessionId && state.students.length > 0) {
-        floatingBar.classList.remove('hidden');
-      } else {
-        floatingBar.classList.add('hidden');
-      }
+      return {
+        btnClass: `shrink-0 px-3 py-2 rounded-2xl border text-left transition active:scale-95 ${
+          isSelected
+            ? 'bg-slate-900 text-white border-slate-900 shadow-md'
+            : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+        }`,
+        innerHtml: `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold whitespace-nowrap">${formatShortDate(ses.date)} ${escapeHtml(getShortVenueName(ses.label || ''))}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
+              isSelected ? 'bg-orange-500 text-white' : 'bg-slate-100 text-slate-600'
+            }">${presentCount}人</span>
+          </div>
+          <div class="flex items-center justify-between gap-1.5 mt-0.5">
+            <span class="text-[11px] font-bold whitespace-nowrap ${isSelected ? 'text-amber-300' : 'text-slate-400'}">$${sesFee.toLocaleString()}${ses.timeSlot ? ` · ${escapeHtml(ses.timeSlot)}` : ''}</span>
+            <div class="flex items-center gap-1">
+              ${ses.groupTag ? `<span class="text-[9px] font-bold px-1 py-0.5 rounded ${isSelected ? 'bg-white/15 text-slate-200' : 'bg-slate-100 text-slate-500'}">${escapeHtml(ses.groupTag)}</span>` : ''}
+              ${leaveCount > 0 ? `<span class="text-[10px] font-bold px-1.5 rounded ${isSelected ? 'bg-rose-500/30 text-rose-200' : 'bg-rose-50 text-rose-600'}">${leaveCount}假</span>` : ''}
+            </div>
+          </div>
+        `
+      };
     }
 
-    /**
-     * =========================================================================
-     * 9. 私隱安全模式歡迎卡片 (當系統尚未有任何學生資料時顯示)
-     * =========================================================================
-     */
-    function renderPrivacyWelcomeCard() {
+    function buildSessionChipsHtml() {
+      const monthSessions = getSessionsForCurrentMonth();
+      const chips = monthSessions.map(ses => {
+        const info = getSessionChipViewData(ses);
+        return `
+          <button type="button" data-session-id="${escapeHtml(ses.id)}" onclick="selectSessionByEl(this)"
+            class="${info.btnClass}">
+            ${info.innerHtml}
+          </button>
+        `;
+      }).join('');
+
       return `
-        <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 text-white rounded-3xl p-5 shadow-xl border border-slate-700/80 mb-3.5 animate-fade-in">
-          <div class="flex items-center gap-2.5 mb-3">
-            <div class="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
-              </svg>
-            </div>
-            <div>
-              <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">100% 零個人資料外殼</span>
-              <h2 class="text-base font-black text-white mt-0.5">私隱安全模式已啟動</h2>
-            </div>
-          </div>
-
-          <p class="text-xs text-slate-300 leading-relaxed mb-4">
-            為保障學生及教練私隱，本網頁程式碼<strong>完全不含任何預載名單、電話或銀行資料</strong>。所有資料只會保存在你自己的手機瀏覽器中，外人即使開啟此網址亦只會見到空白畫面。
-          </p>
-
-          <div class="space-y-2.5">
-            <button onclick="triggerBackupImport()"
-              class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-black text-sm shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2 active:scale-95 transition">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
-              </svg>
-              <span>匯入私人備份檔 (.json)</span>
-            </button>
-
-            <button onclick="openAddStudentModal()"
-              class="w-full py-2.5 px-4 rounded-2xl bg-white/10 hover:bg-white/15 text-slate-200 font-bold text-xs border border-white/10 flex items-center justify-center gap-1.5 active:scale-95 transition">
-              <span>+ 手動新增第一位學生</span>
-            </button>
-          </div>
-        </div>
+        <button onclick="openAddSessionModal('single')"
+          class="shrink-0 px-3.5 py-2.5 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white font-bold text-xs shadow-md shadow-orange-500/20 flex flex-col items-center justify-center active:scale-95 transition">
+          <span class="text-sm leading-none mb-0.5">+</span>
+          <span class="whitespace-nowrap">新增課堂</span>
+        </button>
+        ${chips}
       `;
     }
 
-    /**
-     * =========================================================================
-     * 10. 分頁一：課堂點名 (局部更新防收鍵盤 + 班別 + 批次 + 請假/補堂/套票)
-     * =========================================================================
-     */
-    function isStudentInRollcallGroup(stu, ses, groupFilter) {
-      if (!groupFilter) return true;
-      const stuGroups = getStudentGroups(stu);
-      if (groupFilter === '__none__') return stuGroups.length === 0;
-      if (stuGroups.includes(groupFilter)) return true;
-      // 如果該學生喺呢堂已經有紀錄，即使唔屬於該班別都照顯示以免漏計
-      if (ses && ses.records && ses.records[stu.id]) return true;
-      return false;
-    }
+    function syncSessionChipsBar() {
+      const chipsEl = document.getElementById('rollcall-session-chips');
+      if (!chipsEl) return;
+      const monthSessions = getSessionsForCurrentMonth();
+      const existingBtns = Array.from(chipsEl.querySelectorAll('button[data-session-id]'));
+      const sameStructure =
+        chipsEl.dataset.month === state.currentMonth &&
+        existingBtns.length === monthSessions.length &&
+        existingBtns.every((btn, idx) => btn.dataset.sessionId === monthSessions[idx].id);
 
-    function getRollcallScopedStudents(ses) {
-      return state.students.filter(stu => {
-        const hasRec = Boolean(ses && ses.records && ses.records[stu.id]);
-        // 已封存學生唔會出現喺新點名表，除非嗰堂原本已經有佢嘅紀錄
-        if (stu.archived && !hasRec) return false;
-        return isStudentInRollcallGroup(stu, ses, uiState.rollcallGroupFilter);
+      if (!sameStructure) {
+        saveCurrentChipsScroll();
+        chipsEl.dataset.month = state.currentMonth;
+        chipsEl.innerHTML = buildSessionChipsHtml();
+        restoreChipsScroll();
+        return;
+      }
+
+      // 原位更新每個日期按鍵嘅樣式與統計，唔重建容器避免橫向捲軸彈返去第一日
+      monthSessions.forEach((ses, idx) => {
+        const btn = existingBtns[idx];
+        const info = getSessionChipViewData(ses);
+        btn.className = info.btnClass;
+        btn.innerHTML = info.innerHtml;
       });
     }
 
@@ -1714,7 +2057,7 @@
       const clearBtn = document.getElementById('rollcall-search-clear');
       const batchBtn = document.getElementById('rollcall-mark-all-btn');
 
-      if (chipsEl) chipsEl.innerHTML = buildSessionChipsHtml();
+      if (chipsEl) syncSessionChipsBar();
       if (sumEl) sumEl.innerHTML = parts.summaryHtml;
       if (filterEl) filterEl.innerHTML = parts.filterBarHtml;
       if (grpEl) {
@@ -1817,7 +2160,7 @@
       return `
         <div class="animate-fade-in">
           ${!isEmptySystem ? `
-            <div id="rollcall-session-chips" class="flex items-center space-x-2 overflow-x-auto no-scrollbar pb-2 mb-1">
+            <div id="rollcall-session-chips" data-month="${state.currentMonth}" onscroll="handleChipsScroll(this)" class="flex items-center space-x-2 overflow-x-auto no-scrollbar pb-2 mb-1">
               ${buildSessionChipsHtml()}
             </div>
           ` : ''}
@@ -1826,180 +2169,15 @@
       `;
     }
 
+    function selectSessionByEl(btn) {
+      if (!btn || !btn.dataset.sessionId) return;
+      selectSession(btn.dataset.sessionId);
+    }
+
     function selectSession(sessionId) {
-      state.selectedSessionId = sessionId;
+      saveCurrentChipsScroll();
+      state.selectedSessionId = String(sessionId);
       syncGroupFilterWithSelectedSession();
-      persistState();
-      renderApp();
-    }
-
-    function handleSearchChange(val) {
-      uiState.searchQuery = val;
-      refreshRollCallDynamicArea();
-    }
-
-    function clearSearchInput() {
-      uiState.searchQuery = '';
-      const input = document.getElementById('rollcall-search-input');
-      if (input) {
-        input.value = '';
-        input.focus();
-      }
-      refreshRollCallDynamicArea();
-    }
-
-    function setFilterMode(mode) {
-      uiState.filterMode = mode;
-      refreshRollCallDynamicArea();
-    }
-
-    function setRollcallGroupFilter(val) {
-      uiState.rollcallGroupFilter = val;
-      refreshRollCallDynamicArea();
-    }
-
-    function setRollcallGroupFilterByIndex(idx) {
-      const g = (window._rollcallGroupOptions || [])[idx];
-      if (g === undefined) return;
-      uiState.rollcallGroupFilter = g;
-      refreshRollCallDynamicArea();
-    }
-
-    function toggleDefaultPresence(studentId) {
-      const ses = state.sessions.find(s => s.id === state.selectedSessionId);
-      const stu = state.students.find(s => s.id === studentId);
-      if (!ses || !stu) return;
-
-      if (!ses.records) ses.records = {};
-      setUndoSnapshot({ type: 'sessionRecords', sessionId: ses.id, records: deepClone(ses.records) });
-
-      const existing = ses.records[studentId];
-      if (isPresentRecord(existing)) {
-        delete ses.records[studentId];
-        persistState();
-        refreshRollCallDynamicArea();
-        showToast(`已取消「${stu.name}」本堂出席`, true);
-        return;
-      }
-
-      const pkgStats = getStudentPackageStats(stu.id);
-      if (pkgStats.enabled && pkgStats.remaining > 0) {
-        ses.records[studentId] = {
-          status: 'present',
-          hours: Number(stu.defaultHours) || 2,
-          fee: 0,
-          isTrial: false,
-          isPackage: true,
-          isMakeup: false
-        };
-        persistState();
-        refreshRollCallDynamicArea();
-        const afterRem = pkgStats.remaining - 1;
-        showToast(`「${stu.name}」已扣套票 1 堂（餘 ${afterRem} 堂）`, true);
-      } else {
-        ses.records[studentId] = {
-          status: 'present',
-          hours: Number(stu.defaultHours) || 2,
-          fee: Number(stu.defaultFee) || 150,
-          isTrial: false,
-          isPackage: false,
-          isMakeup: false
-        };
-        persistState();
-        refreshRollCallDynamicArea();
-        if (pkgStats.enabled && pkgStats.remaining <= 0) {
-          showToast(`注意：「${stu.name}」套票已用完，已暫按預設收費記錄`, true, true);
-        } else {
-          showToast(`已記錄「${stu.name}」出席`, true);
-        }
-      }
-    }
-
-    function togglePackageDeduction(studentId) {
-      const ses = state.sessions.find(s => s.id === state.selectedSessionId);
-      const stu = state.students.find(s => s.id === studentId);
-      if (!ses || !stu) return;
-
-      if (!ses.records) ses.records = {};
-      setUndoSnapshot({ type: 'sessionRecords', sessionId: ses.id, records: deepClone(ses.records) });
-
-      const existing = ses.records[studentId];
-      if (isPresentRecord(existing) && existing.isPackage) {
-        delete ses.records[studentId];
-        persistState();
-        refreshRollCallDynamicArea();
-        showToast(`已取消「${stu.name}」套票扣堂`, true);
-      } else {
-        const beforeRem = getStudentPackageStats(stu.id).remaining;
-        ses.records[studentId] = {
-          status: 'present',
-          hours: Number(stu.defaultHours) || 2,
-          fee: 0,
-          isTrial: false,
-          isPackage: true,
-          isMakeup: false
-        };
-        persistState();
-        refreshRollCallDynamicArea();
-        const afterRem = beforeRem - 1;
-        showToast(afterRem < 0 ? `注意：「${stu.name}」套票餘額 ${afterRem} 堂（待續購）` : `「${stu.name}」已扣套票（餘 ${afterRem} 堂）`, true, afterRem < 0);
-      }
-    }
-
-    function toggleMakeupAttendance(studentId) {
-      const ses = state.sessions.find(s => s.id === state.selectedSessionId);
-      const stu = state.students.find(s => s.id === studentId);
-      if (!ses || !stu) return;
-
-      if (!ses.records) ses.records = {};
-      setUndoSnapshot({ type: 'sessionRecords', sessionId: ses.id, records: deepClone(ses.records) });
-
-      const existing = ses.records[studentId];
-      if (isPresentRecord(existing) && existing.isMakeup) {
-        delete ses.records[studentId];
-        persistState();
-        refreshRollCallDynamicArea();
-        showToast(`已取消「${stu.name}」補堂紀錄`, true);
-      } else {
-        ses.records[studentId] = {
-          status: 'present',
-          hours: Number(stu.defaultHours) || 2,
-          fee: 0,
-          isTrial: false,
-          isPackage: false,
-          isMakeup: true
-        };
-        persistState();
-        refreshRollCallDynamicArea();
-        const leftBal = getStudentMakeupStats(stu.id).balance;
-        showToast(`已記錄「${stu.name}」補堂（尚餘待補 ${Math.max(0, leftBal)} 堂）`, true);
-      }
-    }
-
-    function toggleStudentLeave(studentId) {
-      const ses = state.sessions.find(s => s.id === state.selectedSessionId);
-      const stu = state.students.find(s => s.id === studentId);
-      if (!ses || !stu) return;
-
-      if (!ses.records) ses.records = {};
-      setUndoSnapshot({ type: 'sessionRecords', sessionId: ses.id, records: deepClone(ses.records) });
-
-      const existing = ses.records[studentId];
-      if (isLeaveRecord(existing)) {
-        delete ses.records[studentId];
-        showToast(`已取消「${stu.name}」的請假紀錄`, true);
-      } else {
-        ses.records[studentId] = {
-          status: 'leave',
-          isLeave: true,
-          hours: 0,
-          fee: 0,
-          isTrial: false,
-          leaveReason: '',
-          needsMakeup: false
-        };
-        showToast(`已標記「${stu.name}」預先請假（不計費）`, true);
-      }
       persistState();
       refreshRollCallDynamicArea();
     }
@@ -2192,9 +2370,13 @@
      * =========================================================================
      */
     function openAddSessionModal(mode = 'single') {
+      const monthSessions = getSessionsForCurrentMonth();
+      const selectedSes = monthSessions.find(s => s.id === state.selectedSessionId) || null;
       const defaultDate = state.currentMonth === getCurrentSystemMonth()
         ? getLocalTodayStr()
-        : `${state.currentMonth}-01`;
+        : (selectedSes ? selectedSes.date : `${state.currentMonth}-01`);
+      const defaultVenue = selectedSes ? (selectedSes.label || '天水圍體育館') : '天水圍體育館';
+      const defaultTime = selectedSes ? (selectedSes.timeSlot || '') : '';
       const groups = getAllDefinedGroups();
       const groupOptionsHtml = `
         <option value="">全部學生（不限班別）</option>
@@ -2215,12 +2397,63 @@
 
         <!-- 單堂表單 -->
         <div id="ses-panel-single" class="space-y-3.5 ${mode === 'single' ? '' : 'hidden'}">
-          <div class="grid grid-cols-1 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">上課日期</label>
+            <input type="date" id="modal-session-date" value="${defaultDate}"
+              class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-orange-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">選擇上課時間（免手打，選填）</label>
+            ${renderTimePickerHtml('modal-session', defaultTime)}
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">選擇體育館／場地</label>
+            ${renderVenuePickerHtml('modal-session', defaultVenue)}
+          </div>
+          ${groups.length > 0 ? `
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1.5">上課日期</label>
-              <input type="date" id="modal-session-date" value="${defaultDate}"
-                class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-orange-500" />
+              <label class="block text-xs font-bold text-slate-600 mb-1.5">對應班別（選填）</label>
+              <select id="modal-session-group" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold bg-white">
+                ${groupOptionsHtml}
+              </select>
             </div>
+          ` : ''}
+          <button onclick="createSession()" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-3 rounded-2xl shadow-lg shadow-orange-600/20 transition">
+            建立課堂並開始點名
+          </button>
+        </div>
+
+        <!-- 批次建立整月課堂表單 -->
+        <div id="ses-panel-batch" class="space-y-3.5 ${mode === 'batch' ? '' : 'hidden'}">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">目標月份</label>
+            <input type="month" id="batch-month" value="${state.currentMonth}" onchange="updateBatchPreview()"
+              class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-orange-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">固定上課時間（免手打，選填）</label>
+            ${renderTimePickerHtml('batch', defaultTime)}
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">選擇逢星期幾（可多選）</label>
+            <div class="grid grid-cols-7 gap-1" id="batch-weekdays">
+              ${[
+                { d: 1, t: '一' }, { d: 2, t: '二' }, { d: 3, t: '三' },
+                { d: 4, t: '四' }, { d: 5, t: '五' }, { d: 6, t: '六' }, { d: 0, t: '日' }
+              ].map(w => `
+                <button type="button" data-weekday="${w.d}" onclick="toggleBatchWeekday(this)"
+                  class="py-2 rounded-xl border text-xs font-black transition ${
+                    (w.d === 2 || w.d === 6)
+                      ? 'bg-orange-600 text-white border-orange-600'
+                      : 'bg-slate-50 text-slate-600 border-slate-200'
+                  }">${w.t}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">選擇體育館／場地</label>
+            ${renderVenuePickerHtml('batch', defaultVenue)}
+          </div>
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1">上課時間（選填）</label>
               <input type="text" id="modal-session-time" placeholder="例如：18:00-20:00"
@@ -2332,15 +2565,15 @@
               <button type="button" onclick="toggleAllSmartPlayItems(true)" class="text-[11px] font-bold text-orange-600">全選新場次</button>
             </div>
             <div id="sp-preview-list" class="space-y-2 max-h-60 overflow-y-auto pr-0.5"></div>
-            <button type="button" onclick="importParsedSmartPlaySessions()"
-              class="w-full bg-orange-600 hover:bg-orange-700 text-white font-black py-3 rounded-2xl text-sm shadow-lg shadow-orange-500/20 transition">
-              一鍵匯入已選場次
-            </button>
-          </div>
-        </div>
-      `);
-      window._parsedSmartPlayItems = [];
-      updateBatchPreview();
+      saveCurrentChipsScroll();
+      state.currentMonth = monthVal;
+      state.selectedSessionId = firstId;
+      syncGroupFilterWithSelectedSession();
+      persistState();
+      closeModal();
+      showToast(`已批次建立 ${toCreate.length} 堂課`);
+      renderApp();
+      scrollSelectedChipIntoView('smooth');
     }
 
     function switchSessionModalTab(mode) {
@@ -2719,6 +2952,15 @@
           venueOpts.unshift(`<option value="${escapeHtml(it.label)}" selected>${escapeHtml(it.label)}</option>`);
         }
 
+        const timePresets = getTimePresets();
+        const timeOpts = [`<option value="" ${!it.timeSlot ? 'selected' : ''}>未設定</option>`];
+        if (it.timeSlot && !timePresets.includes(it.timeSlot)) {
+          timeOpts.push(`<option value="${escapeHtml(it.timeSlot)}" selected>${escapeHtml(it.timeSlot)}</option>`);
+        }
+        timePresets.forEach(slot => {
+          timeOpts.push(`<option value="${escapeHtml(slot)}" ${it.timeSlot === slot ? 'selected' : ''}>${escapeHtml(slot)}</option>`);
+        });
+
         return `
           <div class="p-2.5 rounded-xl border ${it.isDup ? 'bg-slate-50 border-slate-200 opacity-75' : 'bg-white border-slate-200'} space-y-1.5 text-xs">
             <div class="flex items-center justify-between gap-2">
@@ -2728,10 +2970,12 @@
               </label>
               ${it.isDup ? '<span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">已存在</span>' : '<span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded">新場次</span>'}
             </div>
-            <div class="flex items-center gap-2 pl-6">
-              <span class="text-[10px] font-bold text-slate-500 shrink-0">場地：</span>
-              <select onchange="updateSmartPlayItemVenue(${idx}, this.value)" class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800">
+            <div class="grid grid-cols-2 gap-1.5 pl-6">
+              <select onchange="updateSmartPlayItemVenue(${idx}, this.value)" class="w-full min-w-0 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800">
                 ${venueOpts.join('')}
+              </select>
+              <select onchange="updateSmartPlayItemTime(${idx}, this.value)" class="w-full min-w-0 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-800">
+                ${timeOpts.join('')}
               </select>
             </div>
           </div>
@@ -2748,6 +2992,12 @@
     function updateSmartPlayItemVenue(idx, val) {
       if (window._parsedSmartPlayItems && window._parsedSmartPlayItems[idx]) {
         window._parsedSmartPlayItems[idx].label = val;
+      }
+    }
+
+    function updateSmartPlayItemTime(idx, val) {
+      if (window._parsedSmartPlayItems && window._parsedSmartPlayItems[idx]) {
+        window._parsedSmartPlayItems[idx].timeSlot = val;
       }
     }
 
@@ -2785,6 +3035,7 @@
       });
 
       if (firstSes) {
+        saveCurrentChipsScroll();
         state.currentMonth = firstSes.month;
         state.selectedSessionId = firstSes.id;
       }
@@ -2793,6 +3044,7 @@
       closeModal();
       showToast(`已由康體通匯入 ${selected.length} 堂課`);
       renderApp();
+      scrollSelectedChipIntoView('smooth');
     }
 
     function createSession() {
@@ -2815,6 +3067,7 @@
         groupTag: groupVal,
         records: {}
       };
+      saveCurrentChipsScroll();
       state.sessions.push(newSes);
       state.currentMonth = monthVal;
       state.selectedSessionId = newSes.id;
@@ -2823,6 +3076,7 @@
       closeModal();
       showToast('已新增課堂');
       renderApp();
+      scrollSelectedChipIntoView('smooth');
     }
 
     function openEditSessionModal(sessionId) {
@@ -2836,17 +3090,14 @@
           <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
         </div>
         <div class="space-y-4">
-          <div class="grid grid-cols-1 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1.5">上課日期</label>
-              <input type="date" id="edit-ses-date" value="${ses.date}"
-                class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-orange-500" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">上課時間（選填）</label>
-              <input type="text" id="edit-ses-time" value="${escapeHtml(ses.timeSlot || '')}" placeholder="例如：18:00-20:00"
-                class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-medium focus:outline-none focus:border-orange-500" />
-            </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">上課日期</label>
+            <input type="date" id="edit-ses-date" value="${ses.date}"
+              class="w-full min-w-0 max-w-full box-border border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-orange-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">選擇上課時間（免手打，選填）</label>
+            ${renderTimePickerHtml('edit-ses', ses.timeSlot || '')}
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1.5">選擇體育館／場地</label>
@@ -2882,12 +3133,15 @@
       ses.timeSlot = timeVal;
       ses.label = labelVal;
       if (groupEl) ses.groupTag = groupEl.value.trim();
+      saveCurrentChipsScroll();
       state.currentMonth = ses.month;
+      state.selectedSessionId = ses.id;
       syncGroupFilterWithSelectedSession();
       persistState();
       closeModal();
       showToast('已更新課堂資料');
       renderApp();
+      scrollSelectedChipIntoView('smooth');
     }
 
     function confirmDeleteSession(sessionId) {
@@ -4043,6 +4297,7 @@
     }
 
     function jumpToMonthBilling(mStr) {
+      saveCurrentChipsScroll();
       state.currentMonth = mStr;
       ensureValidSelectedSession();
       uiState.activeTab = 'billing';
@@ -4110,8 +4365,11 @@
       const archivedStudents = state.students.filter(s => s.archived);
       const tiers = getPricingTiers();
       const groups = getAllDefinedGroups();
+      const timePresets = getTimePresets();
       const familyGroups = getAllSiblingGroupsInfo();
+      const clockOpts = getClockOptions();
       window._settingsGroupList = groups;
+      window._settingsTimeList = timePresets;
       window._settingsFamilyList = familyGroups;
 
       const renderStuCard = (stu) => {
@@ -4233,6 +4491,39 @@
                   <button onclick="removeDefinedGroupTag(${i})" class="text-slate-400 hover:text-rose-600 font-black">✕</button>
                 </span>
               `).join('') : '<span class="text-[11px] text-slate-400">尚未設定任何班別標籤</span>'}
+            </div>
+          </div>
+
+          <!-- 常用課堂時間設定（免手打，直接點選套用） -->
+          <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="font-black text-base text-slate-900">常用課堂時間設定 (${timePresets.length})</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5">新增或編輯課堂時可以直接揀選時段，唔使再手打。</p>
+              </div>
+              <button onclick="resetDefaultTimePresets()" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold">還原預設</button>
+            </div>
+
+            <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-1.5">
+              <select id="new-time-start" onchange="onSettingsTimeStartChange()"
+                class="w-full min-w-0 border border-slate-300 bg-slate-50 rounded-xl px-2 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-orange-500">
+                ${clockOpts.map(c => `<option value="${c}" ${c === '18:00' ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+              <span class="text-[11px] font-bold text-slate-400">至</span>
+              <select id="new-time-end"
+                class="w-full min-w-0 border border-slate-300 bg-slate-50 rounded-xl px-2 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-orange-500">
+                ${clockOpts.map(c => `<option value="${c}" ${c === '20:00' ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+              <button onclick="addDefinedTimePreset()" class="shrink-0 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold px-3 py-2 rounded-xl whitespace-nowrap">新增</button>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              ${timePresets.length > 0 ? timePresets.map((slot, i) => `
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-orange-50 text-orange-800 border border-orange-200/80 text-xs font-bold">
+                  ${escapeHtml(slot)}
+                  <button onclick="removeTimePresetByIdx(${i})" class="text-orange-400 hover:text-rose-600 font-black">✕</button>
+                </span>
+              `).join('') : '<span class="text-[11px] text-slate-400">暫無常用時段，請選擇上方時間新增或按「還原預設」</span>'}
             </div>
           </div>
 
@@ -4389,6 +4680,64 @@
       if (uiState.rollcallGroupFilter === target) uiState.rollcallGroupFilter = '';
       persistState();
       showToast(`已移除班別「${target}」`);
+      renderApp();
+    }
+
+    function onSettingsTimeStartChange() {
+      const startEl = document.getElementById('new-time-start');
+      const endEl = document.getElementById('new-time-end');
+      if (!startEl || !endEl) return;
+      const start = startEl.value;
+      const [sh, sm] = start.split(':').map(Number);
+      if (!endEl.value || endEl.value <= start) {
+        const autoH = Math.min(23, sh + 2);
+        const autoM = autoH === 23 ? 0 : sm;
+        const autoEnd = `${String(autoH).padStart(2, '0')}:${String(autoM).padStart(2, '0')}`;
+        if (autoEnd > start) endEl.value = autoEnd;
+      }
+    }
+
+    function addDefinedTimePreset() {
+      const startEl = document.getElementById('new-time-start');
+      const endEl = document.getElementById('new-time-end');
+      if (!startEl || !endEl) return;
+      const start = startEl.value;
+      const end = endEl.value;
+      if (!start || !end || end <= start) {
+        showToast('結束時間須遲於開始時間', false, true);
+        return;
+      }
+      const slot = `${start}-${end}`;
+      if (!Array.isArray(state.settings.timePresets)) {
+        state.settings.timePresets = deepClone(DEFAULT_TIME_PRESETS);
+      }
+      if (state.settings.timePresets.includes(slot)) {
+        showToast(`時段「${slot}」已存在`);
+        return;
+      }
+      state.settings.timePresets.push(slot);
+      state.settings.timePresets.sort((a, b) => a.localeCompare(b));
+      persistState();
+      showToast(`已新增常用時間「${slot}」`);
+      renderApp();
+    }
+
+    function removeTimePresetByIdx(idx) {
+      const target = (window._settingsTimeList || [])[idx];
+      if (!target) return;
+      if (!Array.isArray(state.settings.timePresets)) {
+        state.settings.timePresets = deepClone(DEFAULT_TIME_PRESETS);
+      }
+      state.settings.timePresets = state.settings.timePresets.filter(t => t !== target);
+      persistState();
+      showToast(`已移除時段「${target}」`);
+      renderApp();
+    }
+
+    function resetDefaultTimePresets() {
+      state.settings.timePresets = deepClone(DEFAULT_TIME_PRESETS);
+      persistState();
+      showToast('已還原預設常用課堂時間');
       renderApp();
     }
 
@@ -4675,6 +5024,7 @@
       uiState.rollcallGroupFilter = '';
       uiState.filterMode = 'all';
       uiState.billingFilter = 'all';
+      uiState.chipsScrollLeftByMonth = {};
       closeModal();
       showToast('已清空本機資料並還原空白外殼');
       renderApp();
@@ -5132,6 +5482,7 @@
       const container = document.getElementById('app-container');
       if (uiState.activeTab === 'rollcall') {
         container.innerHTML = renderRollCallTab();
+        restoreChipsScroll();
       } else if (uiState.activeTab === 'billing') {
         container.innerHTML = renderBillingTab();
       } else if (uiState.activeTab === 'reports') {
