@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="JTI點名通" />
-  <title>教練點名通 v3.0（私隱安全版）</title>
+  <title>教練點名通 v3.1（私隱安全版）</title>
   <link rel="apple-touch-icon" id="dynamic-touch-icon" href="" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -136,7 +136,7 @@
   <!-- 主內容區 -->
   <main id="app-container" class="max-w-lg mx-auto px-3.5 pt-3 pb-40"></main>
 
-  <!-- 分頁一專屬：底部懸浮本堂即時統計列（已移除單日總時數） -->
+  <!-- 分頁一專屬：底部懸浮本堂即時統計列 -->
   <div id="rollcall-floating-bar" class="fixed floating-bar-pos left-0 right-0 z-20 pointer-events-none hidden transition-all duration-200">
     <div class="max-w-lg mx-auto px-3.5">
       <div class="pointer-events-auto bg-slate-900/95 backdrop-blur-md text-white rounded-2xl px-4 py-2.5 shadow-xl border border-slate-700/80 flex items-center justify-between">
@@ -203,7 +203,7 @@
   <script>
     /**
      * =========================================================================
-     * 1. 安全本機儲存層 (保持 v2.2 相同 STORAGE_KEY，覆蓋更新即無縫留住資料)
+     * 1. 安全本機儲存層 (保持相同 STORAGE_KEY，覆蓋更新即無縫留住資料)
      *    100% 空白外殼，不含任何學生、電話、戶口或訂場個人資料
      * =========================================================================
      */
@@ -256,6 +256,26 @@
       if (banner) banner.classList.toggle('hidden', !storageWriteFailed);
     }
 
+    // 修正 $0 / 0 值誤被 `|| fallback` 覆寫為預設收費（如 $150）
+    function toNonNegNum(val, fallback) {
+      if (val === undefined || val === null || val === '') return fallback;
+      const n = Number(val);
+      return Number.isFinite(n) && n >= 0 ? n : fallback;
+    }
+
+    function toPosNum(val, fallback) {
+      if (val === undefined || val === null || val === '') return fallback;
+      const n = Number(val);
+      return Number.isFinite(n) && n > 0 ? n : fallback;
+    }
+
+    function formatFeeAmount(amount) {
+      const n = toNonNegNum(amount, 0);
+      return Number.isInteger(n)
+        ? `$${n.toLocaleString()}.00`
+        : `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
     function escapeHtml(str) {
       return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -283,6 +303,12 @@
     }
 
     const DAY_NAMES_ZH = ['日', '一', '二', '三', '四', '五', '六'];
+    const WEEKDAY_ORDER_ITEMS = [
+      { d: 1, t: '一', full: '星期一' }, { d: 2, t: '二', full: '星期二' },
+      { d: 3, t: '三', full: '星期三' }, { d: 4, t: '四', full: '星期四' },
+      { d: 5, t: '五', full: '星期五' }, { d: 6, t: '六', full: '星期六' },
+      { d: 0, t: '日', full: '星期日' }
+    ];
 
     function getWeekdayIndex(dateStr) {
       const parts = String(dateStr || '').split('-').map(Number);
@@ -317,11 +343,20 @@
       return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
     }
 
+    // M/D 格式（供內部月曆表格／點名膠囊使用）
     function formatShortDate(dateStr) {
       if (!dateStr) return '';
       const parts = dateStr.split('-');
       if (parts.length !== 3) return dateStr;
       return `${parseInt(parts[1], 10)}/${parseInt(parts[2], 10)}`;
+    }
+
+    // 港式 D/M 格式（供家長每週通知及 WhatsApp 投票選項統一使用，如 6/11）
+    function formatDayMonthDate(dateStr) {
+      if (!dateStr) return '';
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return dateStr;
+      return `${parseInt(parts[2], 10)}/${parseInt(parts[1], 10)}`;
     }
 
     function formatChineseMonthDay(dateStr) {
@@ -358,6 +393,7 @@
       const h = parseInt(m[1], 10);
       const min = parseInt(m[2], 10);
       if (h < 0 || h > 24 || min < 0 || min > 59) return null;
+      if (h === 24 && min > 0) return null;
       return h * 60 + min;
     }
 
@@ -377,6 +413,13 @@
       return { start, end };
     }
 
+    // 統一複用 parseTimeRangeMinutes，消除重複 Regex
+    function parseTimeRangeValue(val) {
+      const r = parseTimeRangeMinutes(val);
+      if (!r) return { start: '', end: '' };
+      return { start: minutesToTimeStr(r.start), end: minutesToTimeStr(r.end) };
+    }
+
     function formatCompactTimeSlot(timeSlot) {
       const range = parseTimeRangeMinutes(timeSlot);
       if (!range) return String(timeSlot || '').trim();
@@ -391,9 +434,7 @@
       };
       const p1 = Math.floor(range.start / 60) >= 12 ? 'pm' : 'am';
       const p2 = Math.floor(range.end / 60) >= 12 ? 'pm' : 'am';
-      if (p1 === p2) {
-        return `${fmtPart(range.start, false)}-${fmtPart(range.end, true)}`;
-      }
+      if (p1 === p2) return `${fmtPart(range.start, false)}-${fmtPart(range.end, true)}`;
       return `${fmtPart(range.start, true)}-${fmtPart(range.end, true)}`;
     }
 
@@ -444,13 +485,13 @@
      */
     const TIER_COLOR_MAP = {
       emerald: { label: '翠綠', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200', activeClass: 'bg-emerald-600 text-white border-emerald-600' },
-      amber:   { label: '琥珀', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200', activeClass: 'bg-amber-600 text-white border-amber-600' },
-      sky:     { label: '天藍', badgeClass: 'bg-sky-50 text-sky-700 border-sky-200', activeClass: 'bg-sky-600 text-white border-sky-600' },
-      indigo:  { label: '靛藍', badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200', activeClass: 'bg-indigo-600 text-white border-indigo-600' },
-      purple:  { label: '紫羅蘭', badgeClass: 'bg-purple-50 text-purple-700 border-purple-200', activeClass: 'bg-purple-600 text-white border-purple-600' },
-      rose:    { label: '玫紅', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200', activeClass: 'bg-rose-600 text-white border-rose-600' },
-      teal:    { label: '青藍', badgeClass: 'bg-teal-50 text-teal-700 border-teal-200', activeClass: 'bg-teal-600 text-white border-teal-600' },
-      slate:   { label: '深灰', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', activeClass: 'bg-slate-800 text-white border-slate-800' }
+      amber: { label: '琥珀', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200', activeClass: 'bg-amber-600 text-white border-amber-600' },
+      sky: { label: '天藍', badgeClass: 'bg-sky-50 text-sky-700 border-sky-200', activeClass: 'bg-sky-600 text-white border-sky-600' },
+      indigo: { label: '靛藍', badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200', activeClass: 'bg-indigo-600 text-white border-indigo-600' },
+      purple: { label: '紫羅蘭', badgeClass: 'bg-purple-50 text-purple-700 border-purple-200', activeClass: 'bg-purple-600 text-white border-purple-600' },
+      rose: { label: '玫紅', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200', activeClass: 'bg-rose-600 text-white border-rose-600' },
+      teal: { label: '青藍', badgeClass: 'bg-teal-50 text-teal-700 border-teal-200', activeClass: 'bg-teal-600 text-white border-teal-600' },
+      slate: { label: '深灰', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', activeClass: 'bg-slate-800 text-white border-slate-800' }
     };
 
     const DEFAULT_PRICING_TIERS = [
@@ -458,7 +499,7 @@
       { key: '2_200_0', hours: 2, fee: 200, isTrial: false, label: '2小時 $200', shortLabel: '2hr $200', color: 'amber' },
       { key: '1_100_0', hours: 1, fee: 100, isTrial: false, label: '1小時 $100', shortLabel: '1hr $100', color: 'sky' },
       { key: '1_150_0', hours: 1, fee: 150, isTrial: false, label: '1小時 $150', shortLabel: '1hr $150', color: 'indigo' },
-      { key: '1_50_1',  hours: 1, fee: 50,  isTrial: true,  label: '試堂1小時 $50', shortLabel: '試堂 $50', color: 'purple' }
+      { key: '1_50_1', hours: 1, fee: 50, isTrial: true, label: '試堂1小時 $50', shortLabel: '試堂 $50', color: 'purple' }
     ];
 
     const DEFAULT_TIME_PRESETS = [
@@ -509,8 +550,8 @@
       const style = TIER_COLOR_MAP[t.color] || TIER_COLOR_MAP.slate;
       return {
         ...t,
-        hours: Number(t.hours) || 1,
-        fee: Number(t.fee) || 0,
+        hours: toPosNum(t.hours, 1),
+        fee: toNonNegNum(t.fee, 0),
         isTrial: Boolean(t.isTrial),
         color: TIER_COLOR_MAP[t.color] ? t.color : 'slate',
         badgeClass: style.badgeClass,
@@ -530,35 +571,41 @@
 
     function getOptionByRecord(rec) {
       if (!rec || isLeaveRecord(rec)) return null;
+      const hrs = toPosNum(rec.hours, 1);
+      const fee = toNonNegNum(rec.fee, 0);
       if (rec.isPackage) {
         return {
-          key: '__package__', hours: Number(rec.hours) || 2, fee: Number(rec.fee) || 0,
+          key: '__package__', hours: toPosNum(rec.hours, 2), fee,
           isTrial: false, isPackage: true,
-          label: `套票扣堂 (${rec.hours}小時)`, shortLabel: `套票 ${rec.hours}hr`,
+          label: `套票扣堂 (${toPosNum(rec.hours, 2)}小時)`, shortLabel: `套票 ${toPosNum(rec.hours, 2)}hr`,
           badgeClass: 'bg-teal-50 text-teal-700 border-teal-200', activeClass: 'bg-teal-600 text-white border-teal-600'
         };
       }
       if (rec.isMakeup) {
         return {
-          key: '__makeup__', hours: Number(rec.hours) || 2, fee: Number(rec.fee) || 0,
+          key: '__makeup__', hours: toPosNum(rec.hours, 2), fee,
           isTrial: false, isMakeup: true,
-          label: `補堂 (${rec.hours}小時 $${Number(rec.fee) || 0})`,
-          shortLabel: Number(rec.fee) > 0 ? `補堂 $${rec.fee}` : '補堂 $0',
+          label: `補堂 (${toPosNum(rec.hours, 2)}小時 $${fee})`,
+          shortLabel: fee > 0 ? `補堂 $${fee}` : '補堂 $0',
           badgeClass: 'bg-violet-50 text-violet-700 border-violet-200', activeClass: 'bg-violet-600 text-white border-violet-600'
         };
       }
-      const key = `${rec.hours}_${rec.fee}_${rec.isTrial ? 1 : 0}`;
+      const key = `${hrs}_${fee}_${rec.isTrial ? 1 : 0}`;
       const match = getPricingTiers().find(o => o.key === key);
       if (match) return match;
       return hydrateTierStyle({
-        key, hours: Number(rec.hours) || 1, fee: Number(rec.fee) || 0, isTrial: Boolean(rec.isTrial),
-        label: `${rec.isTrial ? '試堂' : ''}${rec.hours}小時 $${rec.fee}`,
-        shortLabel: `${rec.isTrial ? '試堂' : rec.hours + 'hr'} $${rec.fee}`, color: 'slate'
+        key, hours: hrs, fee, isTrial: Boolean(rec.isTrial),
+        label: `${rec.isTrial ? '試堂' : ''}${hrs}小時 $${fee}`,
+        shortLabel: `${rec.isTrial ? '試堂' : hrs + 'hr'} $${fee}`, color: 'slate'
       });
     }
 
     function getDefaultOptionForStudent(stu) {
-      return getOptionByRecord({ hours: Number(stu.defaultHours) || 2, fee: Number(stu.defaultFee) || 150, isTrial: false });
+      return getOptionByRecord({
+        hours: toPosNum(stu && stu.defaultHours, 2),
+        fee: toNonNegNum(stu && stu.defaultFee, 150),
+        isTrial: false
+      });
     }
 
     function getShortVenueName(label) {
@@ -588,7 +635,7 @@
     }
 
     function getWeeklyChipLabel(ses, allWeekSessions) {
-      const baseDate = `${formatShortDate(ses.date)}(${getWeekdayLabel(ses.date)})`;
+      const baseDate = `${formatDayMonthDate(ses.date)}(${getWeekdayLabel(ses.date)})`;
       const shortVenue = getUltraShortVenueName(ses.label);
       const sameDateVenueCount = allWeekSessions.filter(
         x => x.date === ses.date && getUltraShortVenueName(x.label) === shortVenue
@@ -597,9 +644,11 @@
       return `${baseDate} ${shortVenue}${timeHint}`;
     }
 
+    // 偵測同日時間重疊或相連（可供「課堂點名」決定是否顯示合併提示）
     function findTimeConflictSessionIds(sessionsList) {
       const conflictIds = new Set();
       const conflictDateSet = new Set();
+      const mergeableIds = new Set();
       for (let i = 0; i < sessionsList.length; i++) {
         for (let j = i + 1; j < sessionsList.length; j++) {
           const a = sessionsList[i];
@@ -607,14 +656,31 @@
           if (a.date !== b.date) continue;
           const rA = parseTimeRangeMinutes(a.timeSlot);
           const rB = parseTimeRangeMinutes(b.timeSlot);
-          if (rA && rB && rA.start < rB.end && rB.start < rA.end) {
-            conflictIds.add(a.id);
-            conflictIds.add(b.id);
-            conflictDateSet.add(a.date);
+          const sameVenue = normalizeVenueAlias(a.label) === normalizeVenueAlias(b.label);
+          if (rA && rB) {
+            if (rA.start < rB.end && rB.start < rA.end) {
+              conflictIds.add(a.id); conflictIds.add(b.id);
+              conflictDateSet.add(a.date);
+              if (sameVenue) { mergeableIds.add(a.id); mergeableIds.add(b.id); }
+            } else if (sameVenue && (rA.end === rB.start || rB.end === rA.start)) {
+              mergeableIds.add(a.id); mergeableIds.add(b.id);
+            }
+          } else if (!rA && !rB && sameVenue && (a.timeSlot || '') === (b.timeSlot || '')) {
+            mergeableIds.add(a.id); mergeableIds.add(b.id);
           }
         }
       }
-      return { conflictIds, conflictDates: Array.from(conflictDateSet).sort() };
+      return { conflictIds, conflictDates: Array.from(conflictDateSet).sort(), mergeableIds };
+    }
+
+    function computeSessionSummary(ses) {
+      let presentCount = 0, leaveCount = 0, sessionFee = 0;
+      Object.entries((ses && ses.records) || {}).forEach(([stuId, rec]) => {
+        if (!rec || !state.students.some(st => st.id === stuId)) return;
+        if (isLeaveRecord(rec)) leaveCount++;
+        else { presentCount++; sessionFee += toNonNegNum(rec.fee, 0); }
+      });
+      return { presentCount, leaveCount, sessionFee };
     }
 
     function normalizeVenueAlias(name) {
@@ -665,14 +731,22 @@
       return (state.settings && Array.isArray(state.settings.studioPresets)) ? state.settings.studioPresets : DEFAULT_STUDIO_PRESETS;
     }
 
-    function parseTimeRangeValue(val) {
-      const m = String(val || '').trim().match(/^(\d{1,2}:\d{2})\s*(?:-|–|—|~|至|到)\s*(\d{1,2}:\d{2})$/);
-      if (!m) return { start: '', end: '' };
-      const pad = t => {
-        const [hh, mm] = t.split(':');
-        return `${String(parseInt(hh, 10)).padStart(2, '0')}:${String(parseInt(mm, 10)).padStart(2, '0')}`;
-      };
-      return { start: pad(m[1]), end: pad(m[2]) };
+    // 共用：7 日星期按鈕 + 5 粒常用預設快選
+    function renderWeekdayChipsAndPresetsHtml(containerId, selectedDays, toggleFnName, presetFnName, dataAttr) {
+      const sel = Array.isArray(selectedDays) ? selectedDays : [];
+      const chips = WEEKDAY_ORDER_ITEMS.map(w =>
+        `<button type="button" ${dataAttr}="${w.d}" onclick="${toggleFnName}(${w.d})" class="py-2 rounded-xl border text-xs font-black transition ${sel.includes(w.d) ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}">${w.t}</button>`
+      ).join('');
+      return `
+        <div class="grid grid-cols-7 gap-1" id="${containerId}">${chips}</div>
+        <div class="flex flex-wrap gap-1 pt-0.5">
+          <button type="button" onclick="${presetFnName}([5])" class="px-2 py-1 rounded-lg bg-white border border-blue-200 text-blue-800 text-[10px] font-bold">淨係五</button>
+          <button type="button" onclick="${presetFnName}([6])" class="px-2 py-1 rounded-lg bg-white border border-blue-200 text-blue-800 text-[10px] font-bold">淨係六(Studio)</button>
+          <button type="button" onclick="${presetFnName}([0])" class="px-2 py-1 rounded-lg bg-white border border-blue-200 text-blue-800 text-[10px] font-bold">淨係日</button>
+          <button type="button" onclick="${presetFnName}([5,6,0])" class="px-2 py-1 rounded-lg bg-white border border-blue-200 text-blue-800 text-[10px] font-bold">五、六、日</button>
+          <button type="button" onclick="${presetFnName}([])" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-500 text-[10px] font-bold">清除（全堂預設）</button>
+        </div>
+      `;
     }
 
     function renderVenuePickerHtml(prefix, currentValue) {
@@ -952,7 +1026,7 @@
         const rec = ses.records && ses.records[stuId];
         if (isPresentRecord(rec) && rec.isPackage) used += 1;
       });
-      const purchased = Number(stu && stu.packagePurchased) || 0;
+      const purchased = toNonNegNum(stu && stu.packagePurchased, 0);
       return { enabled: Boolean(stu && stu.usePackage), purchased, used, remaining: purchased - used };
     }
 
@@ -1026,8 +1100,8 @@
       return {
         id: String(s.id),
         name: String(s.name || '').trim(),
-        defaultHours: Number(s.defaultHours) || 2,
-        defaultFee: Number(s.defaultFee) || 150,
+        defaultHours: toPosNum(s.defaultHours, 2),
+        defaultFee: toNonNegNum(s.defaultFee, 150),
         siblingGroup: String(s.siblingGroup || '').trim(),
         groups,
         regularDays,
@@ -1036,7 +1110,7 @@
         archivedAt: s.archivedAt || null,
         makeupOffset: Number(s.makeupOffset) || 0,
         usePackage: Boolean(s.usePackage),
-        packagePurchased: Number(s.packagePurchased) || 0,
+        packagePurchased: Math.max(0, toNonNegNum(s.packagePurchased, 0)),
         packageNote: String(s.packageNote || '').trim()
       };
     }
@@ -1048,7 +1122,6 @@
       if (!timeSlot && (ses.startTime || ses.endTime)) {
         timeSlot = [ses.startTime, ses.endTime].filter(Boolean).join('-');
       }
-      // 兼容 v4.7 attendance 格式與 v2.2 records 格式
       let records = {};
       const srcRecs = ses.records || ses.attendance;
       if (srcRecs && typeof srcRecs === 'object') {
@@ -1057,8 +1130,8 @@
             const stu = studentsRef.find(st => String(st.id) === String(stuId));
             records[stuId] = {
               status: 'present',
-              hours: stu ? (Number(stu.defaultHours) || 2) : 2,
-              fee: stu ? (Number(stu.defaultFee) || 150) : 150,
+              hours: stu ? toPosNum(stu.defaultHours, 2) : 2,
+              fee: stu ? toNonNegNum(stu.defaultFee, 150) : 150,
               isTrial: false, isPackage: false, isMakeup: false
             };
           } else if (rec && typeof rec === 'object') {
@@ -1117,14 +1190,17 @@
       expandedBillKeys: {},
       chipsScrollLeftByMonth: {},
       pinBuffer: '',
-      // 每週通知狀態
       currentWeekMonday: getMondayOfDateStr(getLocalTodayStr()),
-      weeklySelectedIds: null, // null = 該週全部預設全選
-      weeklyParentFilter: 'all', // 'all' | 'fri' | 'sat' | 'sun' | 'unnotified'
-      weeklyParentOverrides: {}, // { [parentKey]: Set/Array of sessionIds }
-      weeklyShowPasteBox: false
+      weeklySelectedIds: null,
+      weeklyParentFilter: 'all',
+      weeklyParentOverrides: {}
     };
     let undoAction = null;
+
+    function resetWeeklySelectionState() {
+      uiState.weeklySelectedIds = null;
+      uiState.weeklyParentOverrides = {};
+    }
 
     function migrateRegionLabel(label) {
       const clean = String(label || '').trim();
@@ -1220,6 +1296,7 @@
         else state.paidStatus[snap.key] = deepClone(snap.prevValue);
       } else if (snap.type === 'allSessions') {
         state.sessions = deepClone(snap.sessions);
+        resetWeeklySelectionState();
         ensureValidSelectedSession();
       }
       persistState();
@@ -1364,13 +1441,11 @@
 
         const rA = parseTimeRangeMinutes(ses.timeSlot);
         if (rA && rB) {
-          // 完全被涵蓋 → 重複略過
           if (rB.start >= rA.start && rB.end <= rA.end) {
             ses.note = mergeNotes(ses.note, incomingSes.note);
             ses.records = mergeRecords(ses.records, incomingSes.records);
             return { action: 'skipped', session: ses };
           }
-          // 相連或重疊 → 合併成單一時段
           if (rB.start <= rA.end && rB.end >= rA.start) {
             ses.timeSlot = `${minutesToTimeStr(Math.min(rA.start, rB.start))}-${minutesToTimeStr(Math.max(rA.end, rB.end))}`;
             ses.note = mergeNotes(ses.note, incomingSes.note);
@@ -1406,7 +1481,6 @@
         else if (r.action === 'skipped') skipped++;
       });
 
-      // 多輪防鏈式未合
       let changed = true;
       while (changed) {
         changed = false;
@@ -1426,14 +1500,15 @@
     }
 
     function triggerManualMergeSessions() {
-      setUndoSnapshot({ type: 'allSessions', sessions: deepClone(state.sessions) });
+      const prevSessions = deepClone(state.sessions);
       const { merged, skipped } = mergeAllSessionsInPlace();
       if (merged === 0 && skipped === 0) {
         showToast('目前沒有可合併或重複嘅連場課堂');
         return;
       }
+      setUndoSnapshot({ type: 'allSessions', sessions: prevSessions });
       persistState();
-      uiState.weeklySelectedIds = null;
+      resetWeeklySelectionState();
       renderApp();
       showToast(`已完成合併連場（合併 ${merged} 堂、略過重複 ${skipped} 堂）`, true);
     }
@@ -1444,7 +1519,6 @@
         const rawCal = params.get('cal') || params.get('import_cal');
         if (!rawCal) return;
 
-        // 先清除網址參數，避免重新整理重複寫入
         window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
 
         let decoded = rawCal;
@@ -1482,7 +1556,7 @@
         }
         ensureValidSelectedSession();
         uiState.activeTab = 'weekly';
-        uiState.weeklySelectedIds = null;
+        resetWeeklySelectionState();
         persistState();
         setTimeout(() => showToast(`自動匯入日曆：新增 ${added}、合併 ${merged}、略過 ${skipped}`), 350);
       } catch (e) {}
@@ -1490,7 +1564,7 @@
 
     /**
      * =========================================================================
-     * 7. 私人備份檔 (.json) 預覽匯入與匯出（兼容 v2.2 & v4.7 格式）
+     * 7. 私人備份檔 (.json) 預覽匯入與匯出（兼容 v2.2 / v3.0 / v4.7 格式）
      * =========================================================================
      */
     function triggerBackupImport() {
@@ -1584,7 +1658,7 @@
       state.weekNotified = (data.weekNotified && typeof data.weekNotified === 'object') ? deepClone(data.weekNotified) : ((impSet.weekNotified && typeof impSet.weekNotified === 'object') ? deepClone(impSet.weekNotified) : {});
       state.lastBackupAt = data.lastBackupAt || data.exportedAt || new Date().toISOString();
       uiState.chipsScrollLeftByMonth = {};
-      uiState.weeklySelectedIds = null;
+      resetWeeklySelectionState();
 
       const latestDates = state.sessions.map(s => s.date).filter(Boolean).sort();
       if (latestDates.length > 0) {
@@ -1611,7 +1685,7 @@
       persistState();
       const payload = {
         app: 'CoachAttendancePrivacyEdition',
-        version: '3.0',
+        version: '3.1',
         exportedAt: nowIso,
         lastBackupAt: nowIso,
         settings: state.settings,
@@ -1647,7 +1721,7 @@
 
     /**
      * =========================================================================
-     * 8. 雙重複製保險、WhatsApp 跳轉與 iPhone 日曆 (.ics) 匯出工具
+     * 8. 雙重複製保險、WhatsApp 跳轉、CSV 下載與 iPhone 日曆 (.ics) 匯出工具
      * =========================================================================
      */
     function copyTextSafe(text, successMsg, silent = false) {
@@ -1677,6 +1751,62 @@
         ? `https://wa.me/${phoneNormalized}?text=${encoded}`
         : `https://api.whatsapp.com/send?text=${encoded}`;
       window.open(url, '_blank');
+    }
+
+    // 共用：處理 0 / 1 / 多個家長 WhatsApp 電話，並僅在實際點選傳送時執行 onSent 回调
+    function dispatchWhatsAppWithPhonePicker(memberObjects, msg, modalTitle, onSent) {
+      const uniquePhones = [];
+      const seen = new Set();
+      (memberObjects || []).forEach(s => {
+        const norm = normalizeWhatsAppPhone(s.parentPhone);
+        if (norm && !seen.has(norm)) {
+          seen.add(norm);
+          uniquePhones.push({ name: s.name, norm, display: maskPhoneDisplay(s.parentPhone) });
+        }
+      });
+      if (uniquePhones.length === 0) {
+        if (onSent) onSent();
+        openWhatsAppDirect('', msg);
+        return;
+      }
+      if (uniquePhones.length === 1) {
+        if (onSent) onSent();
+        openWhatsAppDirect(uniquePhones[0].norm, msg);
+        return;
+      }
+      window._tmpWaDispatch = { msg, onSent };
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-black text-slate-900">${escapeHtml(modalTitle || '選擇要開啟嘅家長 WhatsApp')}</h3>
+          <button onclick="window._tmpWaDispatch=null; closeModal();" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
+        </div>
+        <div class="space-y-2">
+          ${uniquePhones.map(p => `<button onclick="confirmWaDispatch('${p.norm}')" class="w-full py-3 px-4 rounded-2xl bg-[#25D366] text-white font-bold text-xs flex justify-between"><span>傳送至 ${escapeHtml(p.name)} 家長</span><span>${p.display}</span></button>`).join('')}
+          <button onclick="confirmWaDispatch('')" class="w-full py-2.5 rounded-2xl bg-slate-100 text-slate-700 font-bold text-xs">自行喺 WhatsApp 揀聯絡人</button>
+        </div>
+      `);
+    }
+
+    function confirmWaDispatch(normPhone) {
+      const ctx = window._tmpWaDispatch;
+      window._tmpWaDispatch = null;
+      closeModal();
+      if (!ctx) return;
+      if (ctx.onSent) ctx.onSent();
+      openWhatsAppDirect(normPhone, ctx.msg);
+    }
+
+    function downloadCSVFile(rows, filename) {
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function escapeICSValue(val) {
@@ -1724,7 +1854,7 @@
     }
 
     function exportSessionsToICS(sessionsList, filenameBase) {
-      if (!sessionsList || sessionsList.length === 0) return showToast('沒有可匯出嘅課堂', false, true);
+      if (!sessionsList || sessionsList.length === 0) return showToast('沒有可匯出嘅已勾選課堂', false, true);
       const events = sessionsList.map(buildICSEventBlock).filter(Boolean).join('\r\n');
       const ics = [
         'BEGIN:VCALENDAR',
@@ -1761,9 +1891,10 @@
       exportSessionsToICS([ses], `${state.settings.orgName || 'JTI'}_${ses.date}_${getShortVenueName(ses.label)}`);
     }
 
+    // 修正：只匯出本週「已勾選」堂次
     function exportCurrentWeekICS() {
-      const weekSessions = getSessionsForWeek(uiState.currentWeekMonday);
-      exportSessionsToICS(weekSessions, `${state.settings.orgName || 'JTI'}_本週練習_${uiState.currentWeekMonday}`);
+      const selectedSessions = getWeeklySelectedSessions(getSessionsForWeek(uiState.currentWeekMonday));
+      exportSessionsToICS(selectedSessions, `${state.settings.orgName || 'JTI'}_本週練習_${uiState.currentWeekMonday}`);
     }
 
     /**
@@ -1877,7 +2008,7 @@
             </div>
           </div>
           <p class="text-xs text-slate-300 leading-relaxed mb-4">
-            為保障學生及教練私隱，本網頁程式碼<strong>完全不含任何預載名單或銀行資料</strong>。你可匯入 v2.2 或 v4.7 的私人 <code class="text-amber-300">.json</code> 備份檔，所有資料只保留喺你手機本機。
+            為保障學生及教練私隱，本網頁程式碼<strong>完全不含任何預載名單或銀行資料</strong>。你可匯入 v2.2 / v3.0 / v4.7 的私人 <code class="text-amber-300">.json</code> 備份檔，所有資料只保留喺你手機本機。
           </p>
           <div class="space-y-2.5">
             <button onclick="triggerBackupImport()" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-black text-sm shadow-lg flex items-center justify-center gap-2">
@@ -1939,12 +2070,7 @@
      */
     function getSessionChipViewData(ses) {
       const isSelected = ses.id === state.selectedSessionId;
-      let presentCount = 0, leaveCount = 0, sesFee = 0;
-      Object.entries(ses.records || {}).forEach(([stuId, rec]) => {
-        if (!rec || !state.students.some(st => st.id === stuId)) return;
-        if (isLeaveRecord(rec)) leaveCount++;
-        else { presentCount++; sesFee += Number(rec.fee) || 0; }
-      });
+      const { presentCount, leaveCount, sessionFee: sesFee } = computeSessionSummary(ses);
       const wkDay = getWeekdayLabel(ses.date);
       const compactTime = formatCompactTimeSlot(ses.timeSlot);
       return {
@@ -2018,12 +2144,7 @@
     }
 
     function buildRollCallDynamicParts(currentSession) {
-      let presentCount = 0, leaveCount = 0, sessionFee = 0;
-      Object.entries(currentSession.records || {}).forEach(([stuId, rec]) => {
-        if (!rec || !state.students.some(st => st.id === stuId)) return;
-        if (isLeaveRecord(rec)) leaveCount++;
-        else { presentCount++; sessionFee += Number(rec.fee) || 0; }
-      });
+      const { presentCount, leaveCount, sessionFee } = computeSessionSummary(currentSession);
 
       const scopedStudents = getRollcallScopedStudents(currentSession);
       const scopedPresent = scopedStudents.filter(s => isPresentRecord(currentSession.records && currentSession.records[s.id])).length;
@@ -2190,6 +2311,8 @@
       const isEmptySystem = state.students.length === 0;
       const monthSessions = getSessionsForCurrentMonth();
       const currentSession = monthSessions.find(s => s.id === state.selectedSessionId);
+      // 消除與「每週通知」重複嘅常駐按鈕：僅當本月真有連場／重疊堂次時顯示智能合併提示
+      const hasMergeable = findTimeConflictSessionIds(monthSessions).mergeableIds.size > 0;
 
       let bodyHtml = '';
       if (isEmptySystem) {
@@ -2240,7 +2363,7 @@
           ${!isEmptySystem ? `
             <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 mb-1 px-0.5">
               <span>${formatMonthLabel(state.currentMonth)}共 ${monthSessions.length} 堂</span>
-              <button onclick="triggerManualMergeSessions()" class="text-blue-700 hover:text-blue-900 font-extrabold">🔗 合併連場</button>
+              ${hasMergeable ? `<button onclick="triggerManualMergeSessions()" class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 font-extrabold">🔗 偵測到連場・合併</button>` : ''}
             </div>
             <div id="rollcall-session-chips" data-month="${state.currentMonth}" onscroll="handleChipsScroll(this)" class="flex items-center space-x-2 overflow-x-auto no-scrollbar pb-2 mb-1">
               ${buildSessionChipsHtml()}
@@ -2304,11 +2427,11 @@
       } else {
         const pk = getStudentPackageStats(stu.id);
         if (pk.enabled && pk.remaining > 0) {
-          ses.records[studentId] = { status: 'present', hours: Number(stu.defaultHours) || 2, fee: 0, isTrial: false, isPackage: true, isMakeup: false };
+          ses.records[studentId] = { status: 'present', hours: toPosNum(stu.defaultHours, 2), fee: 0, isTrial: false, isPackage: true, isMakeup: false };
           showToast(`已扣減「${stu.name}」套票 1 堂`, true);
         } else {
-          const fee = Number(stu.defaultFee) || 150;
-          ses.records[studentId] = { status: 'present', hours: Number(stu.defaultHours) || 2, fee, isTrial: false, isPackage: false, isMakeup: false };
+          const fee = toNonNegNum(stu.defaultFee, 150);
+          ses.records[studentId] = { status: 'present', hours: toPosNum(stu.defaultHours, 2), fee, isTrial: false, isPackage: false, isMakeup: false };
           showToast(`已標記「${stu.name}」出席 ($${fee})`, true);
         }
       }
@@ -2325,7 +2448,7 @@
       if (isPresentRecord(ses.records[studentId]) && ses.records[studentId].isPackage) {
         delete ses.records[studentId]; showToast(`已取消「${stu.name}」扣套票紀錄`, true);
       } else {
-        ses.records[studentId] = { status: 'present', hours: Number(stu.defaultHours) || 2, fee: 0, isTrial: false, isPackage: true, isMakeup: false };
+        ses.records[studentId] = { status: 'present', hours: toPosNum(stu.defaultHours, 2), fee: 0, isTrial: false, isPackage: true, isMakeup: false };
         showToast(`已扣減「${stu.name}」套票 1 堂 ($0)`, true);
       }
       persistState(); refreshRollCallDynamicArea();
@@ -2340,7 +2463,7 @@
       if (isPresentRecord(ses.records[studentId]) && ses.records[studentId].isMakeup) {
         delete ses.records[studentId]; showToast(`已取消「${stu.name}」補堂紀錄`, true);
       } else {
-        ses.records[studentId] = { status: 'present', hours: Number(stu.defaultHours) || 2, fee: 0, isTrial: false, isPackage: false, isMakeup: true };
+        ses.records[studentId] = { status: 'present', hours: toPosNum(stu.defaultHours, 2), fee: 0, isTrial: false, isPackage: false, isMakeup: true };
         showToast(`已標記「${stu.name}」本堂屬補堂 ($0)`, true);
       }
       persistState(); refreshRollCallDynamicArea();
@@ -2356,8 +2479,8 @@
       unmarked.forEach(stu => {
         const pk = getStudentPackageStats(stu.id);
         ses.records[stu.id] = (pk.enabled && pk.remaining > 0)
-          ? { status: 'present', hours: Number(stu.defaultHours) || 2, fee: 0, isTrial: false, isPackage: true, isMakeup: false }
-          : { status: 'present', hours: Number(stu.defaultHours) || 2, fee: Number(stu.defaultFee) || 150, isTrial: false, isPackage: false, isMakeup: false };
+          ? { status: 'present', hours: toPosNum(stu.defaultHours, 2), fee: 0, isTrial: false, isPackage: true, isMakeup: false }
+          : { status: 'present', hours: toPosNum(stu.defaultHours, 2), fee: toNonNegNum(stu.defaultFee, 150), isTrial: false, isPackage: false, isMakeup: false };
       });
       persistState(); refreshRollCallDynamicArea();
       showToast(`已將 ${unmarked.length} 位未點名學生標記出席`, true);
@@ -2441,11 +2564,11 @@
       if (!ses.records) ses.records = {};
       setUndoSnapshot({ type: 'sessionRecords', sessionId: ses.id, records: deepClone(ses.records) });
       const existing = ses.records[studentId];
-      if (isPresentRecord(existing) && !existing.isPackage && !existing.isMakeup && existing.hours === hours && existing.fee === fee && Boolean(existing.isTrial) === Boolean(isTrial)) {
+      if (isPresentRecord(existing) && !existing.isPackage && !existing.isMakeup && Number(existing.hours) === Number(hours) && Number(existing.fee) === Number(fee) && Boolean(existing.isTrial) === Boolean(isTrial)) {
         delete ses.records[studentId]; showToast(`已取消「${stu ? stu.name : '學生'}」本堂紀錄`, true);
       } else {
-        ses.records[studentId] = { status: 'present', hours, fee, isTrial: Boolean(isTrial), isPackage: false, isMakeup: false };
-        showToast(`已更新「${stu ? stu.name : '學生'}」收費為 $${fee}`, true);
+        ses.records[studentId] = { status: 'present', hours: toPosNum(hours, 1), fee: toNonNegNum(fee, 0), isTrial: Boolean(isTrial), isPackage: false, isMakeup: false };
+        showToast(`已更新「${stu ? stu.name : '學生'}」收費為 $${toNonNegNum(fee, 0)}`, true);
       }
       persistState(); refreshRollCallDynamicArea();
     }
@@ -2514,7 +2637,7 @@
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1.5">選擇逢星期幾（可多選）</label>
             <div class="grid grid-cols-7 gap-1" id="batch-weekdays">
-              ${[{ d: 1, t: '一' }, { d: 2, t: '二' }, { d: 3, t: '三' }, { d: 4, t: '四' }, { d: 5, t: '五' }, { d: 6, t: '六' }, { d: 0, t: '日' }].map(w =>
+              ${WEEKDAY_ORDER_ITEMS.map(w =>
                 `<button type="button" data-weekday="${w.d}" onclick="toggleBatchWeekday(this)" class="py-2 rounded-xl border text-xs font-black ${(w.d === 5 || w.d === 6) ? 'bg-orange-600 text-white border-orange-600' : 'bg-slate-50 text-slate-600 border-slate-200'}">${w.t}</button>`
               ).join('')}
             </div>
@@ -2529,7 +2652,7 @@
           <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-[11px] text-emerald-900 leading-relaxed">
             <strong>🔒 100% 本機離線解析：</strong>支援 24h、中英文 am/pm 時段、跨行文字及 <code class="font-bold">.ics</code> 日曆檔；自動識別天水圍／屯門體育館兼支援合併連場！
           </div>
-          <textarea id="sp-raw-text" rows="5" placeholder="貼上康體通短訊、電郵或「我的預訂」文字：&#10;18/12/2026 晚上6時至8時 屏山體育館&#10;12月19日 5-7pm Studio&#10;2026-12-20 12:00-14:00 兆麟體育館"
+          <textarea id="sp-raw-text" rows="5" placeholder="貼上康體通短訊、電郵或「我的預訂」文字：&#10;18/12/2026 晚上6時至8時 屏山體育館&#10;7/11（六）：Studio 5-7pm&#10;2026-12-20 12:00-14:00 兆麟體育館"
             class="w-full border border-slate-300 rounded-2xl p-3 text-xs font-medium leading-relaxed"></textarea>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick="parseSmartPlayInput()" class="py-2.5 px-3 rounded-2xl bg-slate-900 text-white font-bold text-xs">解析貼上內容</button>
@@ -2540,7 +2663,13 @@
             <span>匯入時自動合併同日同場連場時段</span>
           </label>
           <div id="sp-preview-container" class="space-y-2 hidden">
-            <div class="flex items-center justify-between text-xs"><span id="sp-preview-count" class="font-black text-slate-800"></span><button type="button" onclick="toggleAllSmartPlayItems(true)" class="text-[11px] font-bold text-orange-600">全選新場次</button></div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span id="sp-preview-count" class="font-black text-slate-800"></span>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="toggleAllSmartPlayItems(true)" class="text-[11px] font-bold text-orange-600">只選新場次</button>
+                <button type="button" onclick="toggleAllSmartPlayItems(false)" class="text-[11px] font-bold text-slate-500">全選</button>
+              </div>
+            </div>
             <div id="sp-preview-list" class="space-y-2 max-h-60 overflow-y-auto pr-0.5"></div>
             <button type="button" onclick="importParsedSmartPlaySessions()" class="w-full bg-orange-600 text-white font-black py-3 rounded-2xl text-xs shadow-md">匯入已勾選場次</button>
           </div>
@@ -2570,7 +2699,8 @@
       const monthEl = document.getElementById('batch-month');
       if (!monthEl || !/^\d{4}-\d{2}$/.test(monthEl.value)) return { toCreate: [], skipped: [] };
       const monthVal = monthEl.value;
-      const labelVal = (document.getElementById('batch-label')?.value || '').trim() || '體育館';
+      // 修正：場地別名正規化再比對重複（避免「屏山體育館」與「屏山天水圍體育館」重複建立）
+      const labelVal = normalizeVenueAlias((document.getElementById('batch-label')?.value || '').trim() || '體育館');
       const timeVal = (document.getElementById('batch-time')?.value || '').trim();
       const groupVal = (document.getElementById('batch-group')?.value || '').trim();
       const selectedDays = Array.from(document.querySelectorAll('#batch-weekdays button.bg-orange-600')).map(b => parseInt(b.dataset.weekday, 10));
@@ -2581,8 +2711,13 @@
         const dt = new Date(year, month - 1, d);
         if (selectedDays.includes(dt.getDay())) {
           const dateStr = `${monthVal}-${String(d).padStart(2, '0')}`;
-          const exists = state.sessions.some(s => s.date === dateStr && (s.label || '體育館') === labelVal && (s.groupTag || '') === groupVal && (s.timeSlot || '') === timeVal);
-          const item = { date: dateStr, short: `${formatShortDate(dateStr)}(${DAY_NAMES_ZH[dt.getDay()]})`, month: monthVal, label: labelVal, timeSlot: timeVal, groupTag: groupVal };
+          const exists = state.sessions.some(s =>
+            s.date === dateStr &&
+            normalizeVenueAlias(s.label || '體育館') === labelVal &&
+            (s.groupTag || '') === groupVal &&
+            (s.timeSlot || '') === timeVal
+          );
+          const item = { date: dateStr, short: `${formatDayMonthDate(dateStr)}(${DAY_NAMES_ZH[dt.getDay()]})`, month: monthVal, label: labelVal, timeSlot: timeVal, groupTag: groupVal };
           if (exists) skipped.push(item.short);
           else toCreate.push(item);
         }
@@ -2616,7 +2751,7 @@
       state.currentMonth = monthVal;
       state.selectedSessionId = firstId;
       uiState.currentWeekMonday = getMondayOfDateStr(toCreate[0].date);
-      uiState.weeklySelectedIds = null;
+      resetWeeklySelectionState();
       syncGroupFilterWithSelectedSession();
       persistState(); closeModal(); showToast(`已批次建立 ${toCreate.length} 堂課`);
       renderApp(); scrollSelectedChipIntoView('smooth');
@@ -2637,7 +2772,7 @@
       state.currentMonth = newSes.month;
       state.selectedSessionId = newSes.id;
       uiState.currentWeekMonday = getMondayOfDateStr(dateVal);
-      uiState.weeklySelectedIds = null;
+      resetWeeklySelectionState();
       syncGroupFilterWithSelectedSession();
       persistState(); closeModal();
       showToast('已新增課堂');
@@ -2677,7 +2812,7 @@
       const ses = state.sessions.find(s => s.id === sessionId);
       if (!ses) return;
       const dateVal = document.getElementById('edit-ses-date').value;
-      if (!dateVal) return;
+      if (!dateVal) return showToast('請選擇有效的上課日期', false, true);
       ses.date = dateVal;
       ses.month = dateVal.slice(0, 7);
       ses.timeSlot = (document.getElementById('edit-ses-time').value || '').trim();
@@ -2689,7 +2824,7 @@
       state.currentMonth = ses.month;
       state.selectedSessionId = ses.id;
       uiState.currentWeekMonday = getMondayOfDateStr(dateVal);
-      uiState.weeklySelectedIds = null;
+      resetWeeklySelectionState();
       syncGroupFilterWithSelectedSession();
       persistState(); closeModal(); showToast('已更新課堂資料');
       renderApp(); scrollSelectedChipIntoView('smooth');
@@ -2716,11 +2851,11 @@
       state.sessions = state.sessions.filter(s => s.id !== sessionId);
       ensureValidSelectedSession();
       syncGroupFilterWithSelectedSession();
-      uiState.weeklySelectedIds = null;
+      resetWeeklySelectionState();
       persistState(); closeModal(); showToast('已刪除課堂'); renderApp();
     }
 
-    // 智慧多格式文字與 .ics 解析器（支援 ISO / 斜線 / 中文 / 24h / 中文上午下午晚上 / 英文 am pm / 跨行上下文）
+    // 智慧多格式文字與 .ics 解析器（支援 ISO / 斜線 / 中文 / 24h / 中英文 am pm / 跨行上下文）
     function extractDateFromLine(line) {
       const s = String(line || '');
       let m = s.match(/(\d{4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})\s*日?/);
@@ -2728,22 +2863,21 @@
         const [y, mo, d] = [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)];
         if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       }
-      m = s.match(/(?<!\d)(\d{1,2})\s*[/\-]\s*(\d{1,2})\s*[/\-]\s*(\d{4})(?!\d)/);
+      m = s.match(/(?:^|[^\d])(\d{1,2})\s*[/\-]\s*(\d{1,2})\s*[/\-]\s*(\d{4})(?!\d)/);
       if (m) {
         const [d, mo, y] = [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)];
         if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       }
-      m = s.match(/(?<!\d)(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
+      m = s.match(/(?:^|[^\d])(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
       if (m) {
         const y = parseInt(state.currentMonth.slice(0, 4), 10) || new Date().getFullYear();
         const [mo, d] = [parseInt(m[1], 10), parseInt(m[2], 10)];
         if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       }
-      m = s.match(/(?<!\d)(\d{1,2})\s*\/\s*(\d{1,2})(?!\s*[/\d:])/);
+      m = s.match(/(?:^|[^\d])(\d{1,2})\s*\/\s*(\d{1,2})(?!\s*[\/\d:])/);
       if (m) {
         const y = parseInt(state.currentMonth.slice(0, 4), 10) || new Date().getFullYear();
-        let a = parseInt(m[1], 10), b = parseInt(m[2], 10);
-        // 香港習慣日/月 (18/12)
+        const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
         let d = a, mo = b;
         if (b > 12 && a <= 12) { mo = a; d = b; }
         if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -2753,14 +2887,13 @@
 
     function extractTimeSlotFromLine(line) {
       const s = String(line || '');
-      // 24 小時制 18:00-20:00
       let m = s.match(/(\d{1,2}:\d{2})\s*(?:-|–|—|~|至|到|to)\s*(\d{1,2}:\d{2})/i);
       if (m) {
         const fmt = t => t.split(':').map(x => String(parseInt(x, 10)).padStart(2, '0')).join(':');
         return `${fmt(m[1])}-${fmt(m[2])}`;
       }
-      // 英文 am/pm 例：6-8pm, 6:30pm-8pm, 11am-1pm
-      m = s.match(/(?<!\d)(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|–|—|~|至|到|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
+      // 英文 am/pm，修正如「11-1pm」「10-12pm」「9-1pm」跨午間誤判為 23:00-13:00
+      m = s.match(/(?:^|[^\d])(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|–|—|~|至|到|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
       if (m) {
         const to24 = (hStr, minStr, ap) => {
           let h = parseInt(hStr, 10);
@@ -2771,8 +2904,14 @@
           return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
         };
         const p2 = m[6].toLowerCase();
-        const p1 = m[3] ? m[3].toLowerCase() : p2;
-        return `${to24(m[1], m[2], p1)}-${to24(m[4], m[5], p2)}`;
+        let p1 = m[3] ? m[3].toLowerCase() : p2;
+        let sStr = to24(m[1], m[2], p1);
+        const eStr = to24(m[4], m[5], p2);
+        if (!m[3] && p2 === 'pm' && timeStrToMinutes(sStr) >= timeStrToMinutes(eStr)) {
+          p1 = 'am';
+          sStr = to24(m[1], m[2], p1);
+        }
+        if (timeStrToMinutes(eStr) > timeStrToMinutes(sStr)) return `${sStr}-${eStr}`;
       }
       // 中文 上午/早上/中午/下午/晚上 6時至8時 / 晚上6:00-8:00
       m = s.match(/(上午|早上|中午|下午|晚上)?\s*(\d{1,2})(?:\s*[:時點]\s*(\d{1,2})?\s*分?)?\s*(?:至|到|-|–|~)\s*(上午|早上|中午|下午|晚上)?\s*(\d{1,2})(?:\s*[:時點]\s*(\d{1,2})?\s*分?)?/);
@@ -2795,7 +2934,7 @@
     }
 
     function extractFallbackVenueName(line) {
-      let cleaned = String(line || '')
+      const cleaned = String(line || '')
         .replace(/(\d{4}\s*[-/年.]\s*\d{1,2}\s*[-/月.]\s*\d{1,2}\s*日?)/g, '')
         .replace(/(\d{1,2}\s*[/\-]\s*\d{1,2}(?:\s*[/\-]\s*\d{4})?)/g, '')
         .replace(/(\d{1,2}\s*月\s*\d{1,2}\s*日?)/g, '')
@@ -2865,6 +3004,7 @@
       return rawItems.sort((a, b) => a.date.localeCompare(b.date) || (a.timeSlot || '').localeCompare(b.timeSlot || ''));
     }
 
+    // 修復 JTI1.txt 尾端截斷
     function parseICSDatetimeToHK(val) {
       const m = String(val || '').trim().match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?/);
       if (!m) return null;
@@ -2878,7 +3018,10 @@
           time: `${String(hk.getUTCHours()).padStart(2, '0')}:${String(hk.getUTCMinutes()).padStart(2, '0')}`
         };
       }
-      return { date: `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`, time: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}` };
+      return {
+        date: `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+        time: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
+      };
     }
 
     function parseICSText(icsText) {
@@ -2915,17 +3058,17 @@
       const reader = new FileReader();
       reader.onload = function(e) {
         const parsed = parseICSText(e.target.result);
-        // 如果喺每週通知頁面觸發，開一個預覽視窗
         if (!document.getElementById('sp-preview-container')) {
           openAddSessionModal('smartplay');
         }
-        renderSmartPlayPreviewInModal(parsed, true);
+        renderSmartPlayPreviewInModal(parsed, false);
       };
       reader.readAsText(file);
       event.target.value = '';
     }
 
-    function renderSmartPlayPreviewInModal(items, isFromModal) {
+    // 修正：加入 preserveState 參數，防止「全選／只選新場次」被重置覆寫
+    function renderSmartPlayPreviewInModal(items, preserveState = false) {
       const container = document.getElementById('sp-preview-container');
       const countEl = document.getElementById('sp-preview-count');
       const listEl = document.getElementById('sp-preview-list');
@@ -2933,19 +3076,23 @@
       if (!items || items.length === 0) {
         container.classList.remove('hidden');
         countEl.textContent = '未能識別到場次日期';
-        listEl.innerHTML = '<div class="text-center py-4 text-xs text-rose-600 bg-rose-50 rounded-xl border border-rose-200">請確認文字內包含日期（例如：18/12 或 2026-12-18）</div>';
+        listEl.innerHTML = '<div class="text-center py-4 text-xs text-rose-600 bg-rose-50 rounded-xl border border-rose-200">請確認文字內包含日期（例如：6/11、18/12 或 2026-12-18）</div>';
         window._parsedSmartPlayItems = [];
         return;
       }
-      window._parsedSmartPlayItems = items.map(it => {
-        const isExactDup = state.sessions.some(s => s.date === it.date && normalizeVenueAlias(s.label) === normalizeVenueAlias(it.label) && (s.timeSlot || '') === (it.timeSlot || ''));
-        return { ...it, isDup: isExactDup, checked: !isExactDup };
-      });
-      const dupCount = window._parsedSmartPlayItems.filter(x => x.isDup).length;
-      countEl.textContent = `識別到 ${items.length} 個場次${dupCount ? `（${dupCount} 個重複已取消）` : ''}`;
+      if (!preserveState) {
+        window._parsedSmartPlayItems = items.map(it => {
+          const isExactDup = state.sessions.some(s => s.date === it.date && normalizeVenueAlias(s.label) === normalizeVenueAlias(it.label) && (s.timeSlot || '') === (it.timeSlot || ''));
+          return { ...it, isDup: isExactDup, checked: !isExactDup };
+        });
+      }
+      const list = window._parsedSmartPlayItems || [];
+      const dupCount = list.filter(x => x.isDup).length;
+      const checkedCount = list.filter(x => x.checked).length;
+      countEl.textContent = `識別到 ${list.length} 個場次（已選 ${checkedCount}${dupCount ? `，${dupCount} 重複` : ''}）`;
       container.classList.remove('hidden');
 
-      listEl.innerHTML = window._parsedSmartPlayItems.map((it, idx) => {
+      listEl.innerHTML = list.map((it, idx) => {
         const venueOpts = FLAT_VENUE_ITEMS.map(v => `<option value="${escapeHtml(v.name)}" ${it.label === v.name ? 'selected' : ''}>${escapeHtml(v.short)}</option>`);
         if (!FLAT_VENUE_ITEMS.some(v => v.name === it.label)) venueOpts.unshift(`<option value="${escapeHtml(it.label)}" selected>${escapeHtml(it.label)}</option>`);
         const timePresets = getTimePresets();
@@ -2954,11 +3101,11 @@
         timePresets.forEach(slot => timeOpts.push(`<option value="${escapeHtml(slot)}" ${it.timeSlot === slot ? 'selected' : ''}>${escapeHtml(slot)}</option>`));
 
         return `
-          <div class="p-2.5 rounded-xl border ${it.isDup ? 'bg-slate-50 border-slate-200 opacity-75' : 'bg-white border-slate-200'} space-y-1.5 text-xs">
+          <div class="p-2.5 rounded-xl border ${it.isDup ? 'bg-slate-50 border-slate-200 opacity-80' : 'bg-white border-slate-200'} space-y-1.5 text-xs">
             <div class="flex items-center justify-between gap-2">
               <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
-                <input type="checkbox" ${it.checked ? 'checked' : ''} onchange="window._parsedSmartPlayItems[${idx}].checked = this.checked" class="w-4 h-4 accent-orange-600 rounded" />
-                <span>${escapeHtml(it.date)}(${getWeekdayLabel(it.date)})${it.timeSlot ? ` · ${escapeHtml(formatCompactTimeSlot(it.timeSlot))}` : ''}</span>
+                <input type="checkbox" ${it.checked ? 'checked' : ''} onchange="onSmartPlayItemCheck(${idx}, this.checked)" class="w-4 h-4 accent-orange-600 rounded" />
+                <span>${escapeHtml(formatDayMonthDate(it.date))}(${getWeekdayLabel(it.date)})${it.timeSlot ? ` · ${escapeHtml(formatCompactTimeSlot(it.timeSlot))}` : ''}</span>
               </label>
               ${it.isDup ? '<span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">已存在</span>' : '<span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded">新場次</span>'}
             </div>
@@ -2969,6 +3116,18 @@
           </div>
         `;
       }).join('');
+    }
+
+    function onSmartPlayItemCheck(idx, checked) {
+      const list = window._parsedSmartPlayItems || [];
+      if (!list[idx]) return;
+      list[idx].checked = Boolean(checked);
+      const countEl = document.getElementById('sp-preview-count');
+      if (countEl) {
+        const dupCount = list.filter(x => x.isDup).length;
+        const checkedCount = list.filter(x => x.checked).length;
+        countEl.textContent = `識別到 ${list.length} 個場次（已選 ${checkedCount}${dupCount ? `，${dupCount} 重複` : ''}）`;
+      }
     }
 
     function toggleAllSmartPlayItems(onlyNew) {
@@ -3009,7 +3168,7 @@
         const firstMatch = state.sessions.find(s => s.date === firstDate);
         if (firstMatch) state.selectedSessionId = firstMatch.id;
       }
-      uiState.weeklySelectedIds = null;
+      resetWeeklySelectionState();
       syncGroupFilterWithSelectedSession();
       persistState(); closeModal(); renderApp();
       showToast(`已匯入：新增 ${added}、合併 ${merged}、略過 ${skipped}`, true);
@@ -3029,15 +3188,13 @@
 
     function shiftWeeklyPeriod(deltaWeeks) {
       uiState.currentWeekMonday = addDaysToDateStr(uiState.currentWeekMonday, deltaWeeks * 7);
-      uiState.weeklySelectedIds = null;
-      uiState.weeklyParentOverrides = {};
+      resetWeeklySelectionState();
       renderApp();
     }
 
     function jumpToThisWeek() {
       uiState.currentWeekMonday = getMondayOfDateStr(getLocalTodayStr());
-      uiState.weeklySelectedIds = null;
-      uiState.weeklyParentOverrides = {};
+      resetWeeklySelectionState();
       renderApp();
     }
 
@@ -3065,12 +3222,12 @@
         timeSlot: preset.timeSlot || '', label: preset.venue || 'Studio', groupTag: '', note: '', records: {}
       };
       const res = tryMergeSessionIntoList(state.sessions, newSes);
-      if (res.action === 'skipped') return showToast(`本週 ${formatShortDate(targetDate)} 已有相同時段，唔會重複加入`);
+      if (res.action === 'skipped') return showToast(`本週 ${formatDayMonthDate(targetDate)} 已有相同時段，唔會重複加入`);
       state.currentMonth = newSes.month;
       state.selectedSessionId = res.session.id;
-      uiState.weeklySelectedIds = null;
+      resetWeeklySelectionState();
       persistState(); renderApp();
-      showToast(res.action === 'merged' ? `已合併入 ${formatShortDate(targetDate)} ${preset.venue}` : `已加入「${preset.label}」(${formatShortDate(targetDate)})`);
+      showToast(res.action === 'merged' ? `已合併入 ${formatDayMonthDate(targetDate)} ${preset.venue}` : `已加入「${preset.label}」(${formatDayMonthDate(targetDate)})`);
     }
 
     function openManageStudioPresetsModal() {
@@ -3094,7 +3251,7 @@
             <div class="font-black text-slate-800">新增固定時段按鈕</div>
             <div class="grid grid-cols-2 gap-2">
               <select id="st-add-day" class="border border-slate-300 rounded-xl px-2.5 py-2 font-bold bg-white">
-                ${[{ d: 1, t: '星期一' }, { d: 2, t: '星期二' }, { d: 3, t: '星期三' }, { d: 4, t: '星期四' }, { d: 5, t: '星期五' }, { d: 6, t: '星期六' }, { d: 0, t: '星期日' }].map(x => `<option value="${x.d}" ${x.d === 6 ? 'selected' : ''}>${x.t}</option>`).join('')}
+                ${WEEKDAY_ORDER_ITEMS.map(x => `<option value="${x.d}" ${x.d === 6 ? 'selected' : ''}>${x.full}</option>`).join('')}
               </select>
               <input type="text" id="st-add-venue" value="Studio" placeholder="場地名稱" class="border border-slate-300 rounded-xl px-2.5 py-2 font-bold" />
             </div>
@@ -3130,6 +3287,7 @@
       renderApp();
     }
 
+    // 精簡：移除重複嘅 inline 貼上框，若剪貼簿被權限阻擋直接打開統一嘅康體通匯入彈窗
     async function pasteWeeklyFromClipboard() {
       try {
         if (navigator.clipboard && navigator.clipboard.readText) {
@@ -3138,29 +3296,18 @@
             openAddSessionModal('smartplay');
             const box = document.getElementById('sp-raw-text');
             if (box) box.value = text.trim();
-            renderSmartPlayPreviewInModal(parseSmartPlayText(text), true);
+            renderSmartPlayPreviewInModal(parseSmartPlayText(text), false);
             showToast('已讀取剪貼簿並自動解析！');
             return;
           }
         }
       } catch (e) {}
-      // iOS 權限阻擋或剪貼簿空白時，展開貼上欄並提示
-      uiState.weeklyShowPasteBox = true;
-      renderApp();
-      setTimeout(() => {
-        const el = document.getElementById('weekly-paste-textarea');
-        if (el) el.focus();
-      }, 80);
-      showToast('請長按下方文字框「貼上」日曆／訂場內容');
-    }
-
-    function parseInlineWeeklyPaste() {
-      const val = (document.getElementById('weekly-paste-textarea')?.value || '').trim();
-      if (!val) return showToast('請先貼上文字', false, true);
       openAddSessionModal('smartplay');
-      const box = document.getElementById('sp-raw-text');
-      if (box) box.value = val;
-      renderSmartPlayPreviewInModal(parseSmartPlayText(val), true);
+      setTimeout(() => {
+        const el = document.getElementById('sp-raw-text');
+        if (el) el.focus();
+      }, 100);
+      showToast('請長按文字框「貼上」日曆／訂場內容');
     }
 
     function updateWeeklyNote(val) {
@@ -3174,19 +3321,34 @@
       }
     }
 
+    // 單行練習文字格式化（供通知與投票共用）
+    function formatPracticeLine(ses) {
+      const wk = getWeekdayLabel(ses.date);
+      const venue = getShortVenueName(ses.label || '體育館');
+      const t = formatCompactTimeSlot(ses.timeSlot);
+      // 英文/數字結尾（如 Studio）自動加一格空格；中文場地直接緊貼時間（如 天水圍體育館6-8pm）
+      const sep = t ? (/[A-Za-z0-9]$/.test(venue) ? ' ' : '') : '';
+      return `${formatDayMonthDate(ses.date)}（${wk}）：${venue}${sep}${t}`;
+    }
+
+    // 已按指定格式更新：
+    // 今個星期練習
+    // 6/11（五）：天水圍體育館6-8pm
+    //
+    // 7/11（六）：Studio 5-7pm
+    //
+    // 8/11（日）：兆麟體育館12-2pm
     function buildWeeklyNoticeText(sessionsList, mondayStr, customTitle) {
-      const title = customTitle || '今個星期練習：';
+      const title = customTitle || '今個星期練習';
       const extraNote = String((state.weekNotes && state.weekNotes[mondayStr]) || '').trim();
       if (!sessionsList || sessionsList.length === 0) {
         return `${title}\n（暫未選擇任何課堂）${extraNote ? `\n\n${extraNote}` : ''}`;
       }
-      const lines = sessionsList.map(ses => {
-        const wk = getWeekdayLabel(ses.date);
-        const t = formatCompactTimeSlot(ses.timeSlot);
-        const noteLine = ses.note ? `\n  備註：${ses.note}` : '';
-        return `• ${formatChineseMonthDay(ses.date)}（${wk}）${ses.label || '體育館'}${t ? ` ${t}` : ''}${noteLine}`;
-      }).join('\n');
-      return `${title}\n${lines}${extraNote ? `\n\n${extraNote}` : ''}`;
+      const blocks = sessionsList.map(ses => {
+        const mainLine = formatPracticeLine(ses);
+        return ses.note ? `${mainLine}\n備註：${ses.note}` : mainLine;
+      }).join('\n\n');
+      return `${title}\n${blocks}${extraNote ? `\n\n${extraNote}` : ''}`;
     }
 
     function copyWeeklyGeneralNotice() {
@@ -3204,10 +3366,7 @@
       if (weekSessions.length === 0) return showToast('請先勾選最少 1 堂課以產生投票選項', false, true);
       const org = state.settings.orgName || 'JTI';
       const question = `${org} 本週練習出席登記（${formatWeekShortRange(uiState.currentWeekMonday)}，可多選）：`;
-      const options = weekSessions.map(ses => {
-        const t = formatCompactTimeSlot(ses.timeSlot);
-        return `${formatShortDate(ses.date).split('/').reverse().join('/')}（${getWeekdayLabel(ses.date)}）${getShortVenueName(ses.label)}${t ? ` ${t}` : ''}`;
-      });
+      const options = weekSessions.map(ses => formatPracticeLine(ses));
       options.push('本週請假 / 暫不出席');
       const optionsText = options.join('\n');
 
@@ -3272,14 +3431,17 @@
       return weekSessions.filter(s => card.regularDays.includes(getWeekdayIndex(s.date))).map(s => s.id);
     }
 
+    function getEffectiveParentChosenIds(card, weekSessions, selectedPool) {
+      const validIds = new Set(weekSessions.map(s => s.id));
+      const override = uiState.weeklyParentOverrides[card.key];
+      if (Array.isArray(override)) return override.filter(id => validIds.has(id));
+      return getDefaultSessionIdsForParentCard(card, selectedPool);
+    }
+
     function toggleParentTempSession(parentKey, sessionId, weekSessions) {
       const selectedPool = getWeeklySelectedSessions(weekSessions);
-      const currentList = uiState.weeklyParentOverrides[parentKey]
-        ? [...uiState.weeklyParentOverrides[parentKey]]
-        : (() => {
-            const card = buildWeeklyParentCards().find(c => c.key === parentKey);
-            return card ? getDefaultSessionIdsForParentCard(card, selectedPool) : [];
-          })();
+      const card = buildWeeklyParentCards().find(c => c.key === parentKey);
+      const currentList = card ? [...getEffectiveParentChosenIds(card, weekSessions, selectedPool)] : [];
       const pos = currentList.indexOf(sessionId);
       if (pos >= 0) currentList.splice(pos, 1);
       else currentList.push(sessionId);
@@ -3307,18 +3469,8 @@
           <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
         </div>
         <div class="space-y-3 text-xs">
-          <div class="grid grid-cols-7 gap-1" id="quick-reg-days-chips">
-            ${[{ d: 1, t: '一' }, { d: 2, t: '二' }, { d: 3, t: '三' }, { d: 4, t: '四' }, { d: 5, t: '五' }, { d: 6, t: '六' }, { d: 0, t: '日' }].map(w => `
-              <button type="button" data-qreg-day="${w.d}" onclick="toggleQuickRegDay(${w.d})"
-                class="py-2.5 rounded-xl border text-xs font-black transition ${window._quickRegDays.includes(w.d) ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}">${w.t}</button>
-            `).join('')}
-          </div>
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="applyQuickRegDays([5])" class="px-2.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-[11px] font-bold">淨係五</button>
-            <button type="button" onclick="applyQuickRegDays([6])" class="px-2.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-[11px] font-bold">淨係六(Studio)</button>
-            <button type="button" onclick="applyQuickRegDays([0])" class="px-2.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-[11px] font-bold">淨係日</button>
-            <button type="button" onclick="applyQuickRegDays([5,6,0])" class="px-2.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-[11px] font-bold">五、六、日</button>
-            <button type="button" onclick="applyQuickRegDays([])" class="px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold">清除（全堂預設）</button>
+          <div class="p-3 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2">
+            ${renderWeekdayChipsAndPresetsHtml('quick-reg-days-chips', window._quickRegDays, 'toggleQuickRegDay', 'applyQuickRegDays', 'data-qreg-day')}
           </div>
           <button onclick="saveQuickRegularDays()" class="w-full bg-slate-900 text-white font-black py-3 rounded-2xl text-sm">儲存並套用分流</button>
         </div>
@@ -3342,7 +3494,7 @@
       const sel = window._quickRegDays || [];
       document.querySelectorAll('#quick-reg-days-chips button[data-qreg-day]').forEach(btn => {
         const d = parseInt(btn.dataset.qregDay, 10);
-        btn.className = `py-2.5 rounded-xl border text-xs font-black transition ${sel.includes(d) ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}`;
+        btn.className = `py-2 rounded-xl border text-xs font-black transition ${sel.includes(d) ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}`;
       });
     }
 
@@ -3377,8 +3529,7 @@
     function toggleParentNotifiedByIdx(cardIdx) {
       const card = (window._weeklyParentCards || [])[cardIdx];
       if (!card) return;
-      const cur = isParentNotified(uiState.currentWeekMonday, card.key);
-      setParentNotified(uiState.currentWeekMonday, card.key, !cur);
+      setParentNotified(uiState.currentWeekMonday, card.key, !isParentNotified(uiState.currentWeekMonday, card.key));
       renderApp();
     }
 
@@ -3389,44 +3540,24 @@
       renderApp();
     }
 
+    // 修正：改用共用 dispatchWhatsAppWithPhonePicker，真正揀選傳送先標記已通知
     function sendWeeklyParentWhatsAppByIdx(cardIdx) {
       const card = (window._weeklyParentCards || [])[cardIdx];
       if (!card) return;
       const weekSessions = getSessionsForWeek(uiState.currentWeekMonday);
       const selectedPool = getWeeklySelectedSessions(weekSessions);
-      const chosenIds = uiState.weeklyParentOverrides[card.key] || getDefaultSessionIdsForParentCard(card, selectedPool);
+      const chosenIds = getEffectiveParentChosenIds(card, weekSessions, selectedPool);
       const chosenSessions = weekSessions.filter(s => chosenIds.includes(s.id));
-      const msg = buildWeeklyNoticeText(chosenSessions, uiState.currentWeekMonday, `${card.displayName} 本週練習：`);
-
-      setParentNotified(uiState.currentWeekMonday, card.key, true);
-
-      const phones = [];
-      const seen = new Set();
-      card.members.forEach(m => {
-        const norm = normalizeWhatsAppPhone(m.parentPhone);
-        if (norm && !seen.has(norm)) { seen.add(norm); phones.push({ name: m.name, norm, display: maskPhoneDisplay(m.parentPhone) }); }
-      });
-
-      if (phones.length === 0) {
-        openWhatsAppDirect('', msg);
-        renderApp();
-      } else if (phones.length === 1) {
-        openWhatsAppDirect(phones[0].norm, msg);
-        renderApp();
-      } else {
-        window._tmpWeeklyParentMsg = msg;
-        openModal(`
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="text-base font-black text-slate-900">選擇要開啟嘅家長 WhatsApp</h3>
-            <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
-          </div>
-          <div class="space-y-2">
-            ${phones.map(p => `<button onclick="openWhatsAppDirect('${p.norm}', window._tmpWeeklyParentMsg); closeModal();" class="w-full py-3 px-4 rounded-2xl bg-[#25D366] text-white font-bold text-xs flex justify-between"><span>傳送至 ${escapeHtml(p.name)} 家長</span><span>${p.display}</span></button>`).join('')}
-            <button onclick="openWhatsAppDirect('', window._tmpWeeklyParentMsg); closeModal();" class="w-full py-2.5 rounded-2xl bg-slate-100 text-slate-700 font-bold text-xs">自行喺 WhatsApp 揀聯絡人</button>
-          </div>
-        `);
-        renderApp();
-      }
+      const msg = buildWeeklyNoticeText(chosenSessions, uiState.currentWeekMonday, `${card.displayName} 本週練習`);
+      dispatchWhatsAppWithPhonePicker(
+        card.members,
+        msg,
+        '選擇要開啟嘅家長 WhatsApp',
+        () => {
+          setParentNotified(uiState.currentWeekMonday, card.key, true);
+          renderApp();
+        }
+      );
     }
 
     function copyWeeklyParentMsgByIdx(cardIdx) {
@@ -3434,9 +3565,9 @@
       if (!card) return;
       const weekSessions = getSessionsForWeek(uiState.currentWeekMonday);
       const selectedPool = getWeeklySelectedSessions(weekSessions);
-      const chosenIds = uiState.weeklyParentOverrides[card.key] || getDefaultSessionIdsForParentCard(card, selectedPool);
+      const chosenIds = getEffectiveParentChosenIds(card, weekSessions, selectedPool);
       const chosenSessions = weekSessions.filter(s => chosenIds.includes(s.id));
-      copyTextSafe(buildWeeklyNoticeText(chosenSessions, uiState.currentWeekMonday, `${card.displayName} 本週練習：`), `已複製「${card.displayName}」本週通知`);
+      copyTextSafe(buildWeeklyNoticeText(chosenSessions, uiState.currentWeekMonday, `${card.displayName} 本週練習`), `已複製「${card.displayName}」本週通知`);
     }
 
     function jumpToSessionRollcall(sessionId) {
@@ -3475,7 +3606,7 @@
 
       return `
         <div class="animate-fade-in space-y-3.5">
-          <!-- 星期導航列（單行防斷行排版） -->
+          <!-- 星期導航列 -->
           <div class="bg-gradient-to-br from-slate-900 to-blue-950 text-white rounded-3xl p-4 shadow-lg space-y-3">
             <div class="space-y-2.5">
               <div class="flex items-baseline justify-between gap-2">
@@ -3506,17 +3637,6 @@
               <button onclick="document.getElementById('global-ics-input').click()" class="py-2 px-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-200 text-[11px] font-extrabold">📂 匯入 .ics</button>
               <button onclick="triggerManualMergeSessions()" class="py-2 px-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 text-[11px] font-extrabold">🔗 合併連場</button>
             </div>
-
-            ${uiState.weeklyShowPasteBox ? `
-              <div class="space-y-2 pt-2 border-t border-white/10">
-                <textarea id="weekly-paste-textarea" rows="3" placeholder="在此長按「貼上」日曆／康體通確認文字..."
-                  class="w-full rounded-xl p-2.5 text-xs text-slate-900 bg-white font-medium"></textarea>
-                <div class="flex gap-2">
-                  <button onclick="uiState.weeklyShowPasteBox=false; renderApp();" class="px-3 py-2 rounded-xl bg-white/10 text-xs font-bold">收起</button>
-                  <button onclick="parseInlineWeeklyPaste()" class="flex-1 py-2 rounded-xl bg-orange-500 text-white text-xs font-black">解析並預覽匯入</button>
-                </div>
-              </div>
-            ` : ''}
           </div>
 
           <!-- 本週堂次清單與日曆匯出 -->
@@ -3525,13 +3645,13 @@
               <h3 class="font-black text-base text-slate-900">本週課堂 (${weekSessions.length}堂)</h3>
               <div class="flex items-center gap-1.5">
                 <button onclick="openAddSessionModal('single', '${addDaysToDateStr(weekKey, 4)}')" class="px-2.5 py-1.5 rounded-xl bg-orange-50 text-orange-700 border border-orange-200 text-[11px] font-bold">+ 新增</button>
-                ${weekSessions.length > 0 ? `<button onclick="exportCurrentWeekICS()" class="px-2.5 py-1.5 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold">📤 匯出整週日曆</button>` : ''}
+                ${selectedSessions.length > 0 ? `<button onclick="exportCurrentWeekICS()" class="px-2.5 py-1.5 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-bold">📤 匯出日曆 (${selectedSessions.length}堂)</button>` : ''}
               </div>
             </div>
 
             ${selectedConflicts.conflictDates.length > 0 ? `
               <div class="bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2 text-[11px] text-amber-900 leading-relaxed">
-                <strong>⚠️ 同時段提醒：</strong>${selectedConflicts.conflictDates.map(d => `${formatShortDate(d)}(${getWeekdayLabel(d)})`).join('、')} 有重疊時段嘅場地。若只需其中一堂，請取消勾選唔用嘅場地（會同步更新家長預設勾選）。
+                <strong>⚠️ 同時段提醒：</strong>${selectedConflicts.conflictDates.map(d => `${formatDayMonthDate(d)}(${getWeekdayLabel(d)})`).join('、')} 有重疊時段嘅場地。若只需其中一堂，請取消勾選唔用嘅場地（會同步更新匯出日曆與家長預設勾選）。
               </div>
             ` : ''}
 
@@ -3546,7 +3666,7 @@
                       <label class="flex items-start justify-between gap-2 cursor-pointer">
                         <div class="flex items-start gap-2 min-w-0">
                           <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleWeeklySessionSelected('${ses.id}')" class="mt-0.5 w-4 h-4 accent-orange-600 rounded shrink-0" />
-                          <span class="text-xs font-black text-slate-900 leading-snug">${formatChineseMonthDay(ses.date)}（${getWeekdayLabel(ses.date)}）${escapeHtml(getShortVenueName(ses.label))}</span>
+                          <span class="text-xs font-black text-slate-900 leading-snug">${formatDayMonthDate(ses.date)}（${getWeekdayLabel(ses.date)}）：${escapeHtml(getShortVenueName(ses.label))}</span>
                         </div>
                         ${t ? `<span class="shrink-0 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[10px] font-extrabold whitespace-nowrap">${escapeHtml(t)}</span>` : ''}
                       </label>
@@ -3610,7 +3730,7 @@
             ${filteredParents.length > 0 ? `
               <div class="space-y-2.5">
                 ${filteredParents.map((card, idx) => {
-                  const chosenIds = uiState.weeklyParentOverrides[card.key] || getDefaultSessionIdsForParentCard(card, selectedSessions);
+                  const chosenIds = getEffectiveParentChosenIds(card, weekSessions, selectedSessions);
                   const chosenSessions = weekSessions.filter(s => chosenIds.includes(s.id));
                   const isNotified = isParentNotified(weekKey, card.key);
                   const regLbl = formatRegularDaysLabel(card.regularDays);
@@ -3673,7 +3793,8 @@
      * 13. 分頁三：月結與訊息（出席 Matrix 總覽表 + 自訂模板 + 圖文合一分享）
      * =========================================================================
      */
-    function calculateMonthlyBills(targetMonth = state.currentMonth) {
+    // 修正：加入 ignoreHideZero 參數，避免報表統計漏計只請假無出席學生
+    function calculateMonthlyBills(targetMonth = state.currentMonth, ignoreHideZero = false) {
       const monthSessions = state.sessions
         .filter(s => (s.month || (s.date ? s.date.slice(0, 7) : '')) === targetMonth)
         .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.timeSlot || '').localeCompare(b.timeSlot || ''));
@@ -3730,7 +3851,7 @@
       });
 
       return Object.values(billsMap)
-        .filter(b => !(state.hideZeroBills && b.totalFee === 0 && b.totalClasses === 0))
+        .filter(b => ignoreHideZero || !(state.hideZeroBills && b.totalFee === 0 && b.totalClasses === 0))
         .map(b => {
           if (b.isMerged) b.displayName = b.members.join(', ');
           b.details.sort((a, bItem) => a.date.localeCompare(bItem.date) || (a.timeSlot || '').localeCompare(bItem.timeSlot || ''));
@@ -3805,7 +3926,7 @@
           const rec = ses.records && ses.records[stu.id];
           if (!rec) return '<td class="px-1 py-2 text-center border-b border-slate-100 text-slate-300 text-[11px]">-</td>';
           if (isLeaveRecord(rec)) return '<td class="px-1 py-2 text-center border-b border-slate-100"><span class="inline-block w-5 h-5 leading-5 rounded-md bg-rose-100 text-rose-700 text-[10px] font-black">假</span></td>';
-          pres++; feeSum += Number(rec.fee) || 0;
+          pres++; feeSum += toNonNegNum(rec.fee, 0);
           if (rec.isPackage) return '<td class="px-1 py-2 text-center border-b border-slate-100"><span class="inline-block w-5 h-5 leading-5 rounded-md bg-teal-100 text-teal-700 text-[10px] font-black">套</span></td>';
           if (rec.isMakeup) return '<td class="px-1 py-2 text-center border-b border-slate-100"><span class="inline-block w-5 h-5 leading-5 rounded-md bg-violet-100 text-violet-700 text-[10px] font-black">補</span></td>';
           if (rec.isTrial) return '<td class="px-1 py-2 text-center border-b border-slate-100"><span class="inline-block w-5 h-5 leading-5 rounded-md bg-purple-100 text-purple-700 text-[10px] font-black">試</span></td>';
@@ -3994,7 +4115,10 @@
         <div class="flex items-center justify-between mb-3"><h3 class="text-base font-black text-slate-900">${escapeHtml(bill.displayName)} · 收款日期</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button></div>
         <div class="space-y-3 text-xs">
           <input type="date" id="edit-paid-date-input" value="${getBillPaidDate(paidKey) || getLocalTodayStr()}" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold" />
-          <div class="grid grid-cols-2 gap-2"><button onclick="delete state.paidStatus[window._editingPaidKey]; persistState(); closeModal(); renderApp();" class="py-2.5 rounded-2xl bg-rose-50 text-rose-600 font-bold">改回待收款</button><button onclick="state.paidStatus[window._editingPaidKey]={paid:true,paidAt:document.getElementById('edit-paid-date-input').value||getLocalTodayStr()}; persistState(); closeModal(); renderApp();" class="py-2.5 rounded-2xl bg-emerald-600 text-white font-bold">儲存收款日期</button></div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="delete state.paidStatus[window._editingPaidKey]; persistState(); closeModal(); renderApp();" class="py-2.5 rounded-2xl bg-rose-50 text-rose-600 font-bold">改回待收款</button>
+            <button onclick="state.paidStatus[window._editingPaidKey]={paid:true,paidAt:document.getElementById('edit-paid-date-input').value||getLocalTodayStr()}; persistState(); closeModal(); renderApp();" class="py-2.5 rounded-2xl bg-emerald-600 text-white font-bold">儲存收款日期</button>
+          </div>
         </div>
       `);
     }
@@ -4006,28 +4130,11 @@
       const bill = (window._renderedBills || [])[idx];
       if (bill) copyTextSafe(buildWhatsAppMessage(bill), `已複製「${bill.displayName}」訊息`);
     }
+    // 修正：復用共用 dispatchWhatsAppWithPhonePicker
     function openWhatsAppShare(idx) {
       const bill = (window._renderedBills || [])[idx];
       if (!bill) return;
-      const msg = buildWhatsAppMessage(bill);
-      const uniquePhones = [];
-      const seen = new Set();
-      bill.memberObjects.forEach(s => {
-        const norm = normalizeWhatsAppPhone(s.parentPhone);
-        if (norm && !seen.has(norm)) { seen.add(norm); uniquePhones.push({ name: s.name, norm, display: maskPhoneDisplay(s.parentPhone) }); }
-      });
-      if (uniquePhones.length === 0) openWhatsAppDirect('', msg);
-      else if (uniquePhones.length === 1) openWhatsAppDirect(uniquePhones[0].norm, msg);
-      else {
-        window._tmpBillMsg = msg;
-        openModal(`
-          <div class="flex items-center justify-between mb-3"><h3 class="text-base font-black text-slate-900">選擇要開啟嘅家長 WhatsApp</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button></div>
-          <div class="space-y-2">
-            ${uniquePhones.map(p => `<button onclick="openWhatsAppDirect('${p.norm}', window._tmpBillMsg); closeModal();" class="w-full py-3 px-4 rounded-2xl bg-[#25D366] text-white font-bold text-xs flex justify-between"><span>傳送至 ${escapeHtml(p.name)} 家長</span><span>${p.display}</span></button>`).join('')}
-            <button onclick="openWhatsAppDirect('', window._tmpBillMsg); closeModal();" class="w-full py-2.5 rounded-2xl bg-slate-100 text-slate-700 font-bold text-xs">自行揀聯絡人</button>
-          </div>
-        `);
-      }
+      dispatchWhatsAppWithPhonePicker(bill.memberObjects, buildWhatsAppMessage(bill), '選擇要開啟嘅家長 WhatsApp');
     }
 
     /**
@@ -4041,7 +4148,7 @@
       const result = [];
       str.split('\n').forEach(para => {
         if (!para) { result.push(''); return; }
-        const tokens = para.split(/(?<=、)/);
+        const rawParts = para.split('、'); const tokens = rawParts.map((p, i) => (i < rawParts.length - 1 ? p + '、' : p)).filter(Boolean);
         let line = '';
         tokens.forEach(tok => {
           if (ctx.measureText(line + tok).width <= maxWidth) {
@@ -4051,7 +4158,6 @@
             if (ctx.measureText(tok).width <= maxWidth) {
               line = tok;
             } else {
-              // 單個項目本身過長才改按字元折行
               line = '';
               for (let i = 0; i < tok.length; i++) {
                 const ch = tok[i];
@@ -4117,7 +4223,8 @@
         rows.push({ label: '請假備註', value: leaveText, font: fontSmall, valueColor: '#BE123C' });
       }
 
-      rows.push({ label: '費用', value: `$${bill.totalFee.toLocaleString()}.00`, font: 'bold 24px -apple-system, "PingFang HK", sans-serif', valueColor: '#0F172A' });
+      // 修正：改用 formatFeeAmount，避免小數收費顯示「$125.5.00」
+      rows.push({ label: '費用', value: formatFeeAmount(bill.totalFee), font: 'bold 24px -apple-system, "PingFang HK", sans-serif', valueColor: '#0F172A' });
       rows.push({ label: '轉數快電話', value: state.settings.fpsPhone || '請於設定填寫或匯入備份檔', font: fontRegular });
       rows.push({ label: '銀行入數', value: state.settings.bankInfo || '請於設定填寫或匯入備份檔', font: fontRegular });
       rows.push({ label: 'PayMe', value: state.settings.paymeUrl || '請於設定填寫或匯入備份檔', font: fontLink, isLink: Boolean(state.settings.paymeUrl) });
@@ -4270,10 +4377,11 @@
           const rec = ses.records && ses.records[stu.id];
           if (isLeaveRecord(rec)) { leaveCount++; return `請假${rec.needsMakeup ? '(待補)' : ''}${rec.leaveReason ? '(' + rec.leaveReason + ')' : ''}`; }
           if (rec) {
-            count++; hours += Number(rec.hours) || 0; total += Number(rec.fee) || 0;
-            if (rec.isPackage) return '套票($0)';
-            if (rec.isMakeup) return `補堂($${Number(rec.fee) || 0})`;
-            return rec.fee;
+            const fee = toNonNegNum(rec.fee, 0);
+            count++; hours += toPosNum(rec.hours, 0); total += fee;
+            if (rec.isPackage) return `套票($${fee})`;
+            if (rec.isMakeup) return `補堂($${fee})`;
+            return fee;
           }
           return '';
         });
@@ -4288,13 +4396,7 @@
           getBillPaidDate(paidKey), getStudentMakeupStats(stu.id).balance, getStudentPackageStats(stu.id).enabled ? getStudentPackageStats(stu.id).remaining : ''
         ]);
       });
-      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url;
-      a.download = `${sanitizeFilename(state.settings.orgName || 'JTI')}_${sanitizeFilename(state.settings.regionLabel || '學費')}_${state.currentMonth}學費表.csv`;
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadCSVFile(rows, `${sanitizeFilename(state.settings.orgName || 'JTI')}_${sanitizeFilename(state.settings.regionLabel || '學費')}_${state.currentMonth}學費表.csv`);
       showToast('已匯出本月完整 CSV');
     }
 
@@ -4312,7 +4414,8 @@
       for (let m = 1; m <= 12; m++) {
         const mStr = `${year}-${String(m).padStart(2, '0')}`;
         const mSessions = state.sessions.filter(s => (s.month || (s.date ? s.date.slice(0, 7) : '')) === mStr);
-        const bills = calculateMonthlyBills(mStr);
+        // 修正：傳入 ignoreHideZero = true，避免隱藏 $0 學生時漏計請假人次
+        const bills = calculateMonthlyBills(mStr, true);
         let rev = 0, paid = 0, present = 0, leaves = 0;
         bills.forEach(b => {
           rev += b.totalFee; present += b.totalClasses; leaves += b.leaveCount;
@@ -4344,7 +4447,7 @@
           const rec = ses.records && ses.records[stu.id];
           if (!rec) return;
           if (isLeaveRecord(rec)) leaves++;
-          else { present++; hours += Number(rec.hours) || 0; fee += Number(rec.fee) || 0; }
+          else { present++; hours += toPosNum(rec.hours, 0); fee += toNonNegNum(rec.fee, 0); }
         });
         const totalMarked = present + leaves;
         return { stu, present, leaves, totalMarked, rate: totalMarked > 0 ? Math.round((present / totalMarked) * 100) : null, fee, hours, mkBal: getStudentMakeupStats(stu.id).balance, pk: getStudentPackageStats(stu.id) };
@@ -4403,23 +4506,18 @@
       for (let m = 1; m <= 12; m++) {
         const mStr = `${year}-${String(m).padStart(2, '0')}`;
         const mSesCount = state.sessions.filter(s => (s.month || (s.date ? s.date.slice(0, 7) : '')) === mStr).length;
-        const bills = calculateMonthlyBills(mStr);
+        const bills = calculateMonthlyBills(mStr, true);
         let rev = 0, paid = 0, pres = 0, lvs = 0;
         bills.forEach(b => { rev += b.totalFee; pres += b.totalClasses; lvs += b.leaveCount; if (isBillPaidStatus(`${mStr}_${b.billKey}`)) paid += b.totalFee; });
         rows.push([mStr, mSesCount, pres, lvs, rev, paid, rev - paid]);
       }
-      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = `${sanitizeFilename(state.settings.orgName || 'JTI')}_${year}年度收入報表.csv`;
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadCSVFile(rows, `${sanitizeFilename(state.settings.orgName || 'JTI')}_${year}年度收入報表.csv`);
       showToast(`已匯出 ${year} 年度收入 CSV`);
     }
 
     /**
      * =========================================================================
-     * 16. 分頁五：學生與設定（含自訂 WhatsApp 6 變數模板、常規星期、安全重新載入）
+     * 16. 分頁五：學生與設定（單一兄弟姊妹配對入口、自訂範本、安全重新載入）
      * =========================================================================
      */
     function insertTemplateVariable(token) {
@@ -4465,9 +4563,14 @@
       showToast('已還原預設訊息範本');
     }
 
+    // 修正：本機 file:// 協議下改用 reload()，避免 ?refresh= 導致路徑打唔開
     function safeReloadAppUI() {
       persistState();
-      window.location.href = `${window.location.pathname}?refresh=${Date.now()}`;
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        window.location.href = `${window.location.pathname}?refresh=${Date.now()}`;
+      } else {
+        window.location.reload();
+      }
     }
 
     function renderSettingsTab() {
@@ -4533,7 +4636,7 @@
               <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full ${backupBadge.urgent ? 'bg-amber-400' : 'bg-emerald-400'}"></span><h3 class="font-black text-base">私人備份檔 (.json) 管理</h3></div>
               <span class="text-[10px] font-bold border px-2 py-0.5 rounded-full ${backupBadge.cls}">${backupBadge.text}</span>
             </div>
-            <p class="text-xs text-slate-300 leading-relaxed">支援匯入 v2.2 / v3.0 / v4.7 備份檔，建議定期匯出儲存於手機「檔案 (Files)」或 iCloud。</p>
+            <p class="text-xs text-slate-300 leading-relaxed">支援匯入 v2.2 / v3.0 / v3.1 / v4.7 備份檔，建議定期匯出儲存於手機「檔案 (Files)」或 iCloud。</p>
             <div class="grid grid-cols-2 gap-2.5">
               <button onclick="exportPrivateBackupJSON()" class="py-3 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-black text-xs shadow-md">匯出最新私人備份檔</button>
               <button onclick="triggerBackupImport()" class="py-3 px-3 rounded-2xl bg-white/15 text-white font-black text-xs border border-white/15">匯入私人備份檔</button>
@@ -4554,7 +4657,7 @@
             </div>
           </div>
 
-          <!-- 自訂 WhatsApp 收費訊息範本（支援 6 個游標變數） -->
+          <!-- 自訂 WhatsApp 收費訊息範本 -->
           <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-2.5 text-xs">
             <div class="flex items-center justify-between"><h3 class="font-black text-base text-slate-900">自訂 WhatsApp 收費範本</h3><button onclick="resetWATemplateSetting()" class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-600 text-[10px] font-bold">重設預設</button></div>
             <div class="flex flex-wrap gap-1">
@@ -4565,11 +4668,11 @@
             <button onclick="saveWATemplateSetting()" class="w-full bg-orange-600 text-white font-bold py-2.5 rounded-xl">儲存自訂範本</button>
           </div>
 
-          <!-- 兄弟姊妹配對 -->
+          <!-- 兄弟姊妹配對（單一管理入口） -->
           <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <div><h3 class="font-black text-base text-slate-900">兄弟姊妹配對 (${familyGroups.length}組)</h3><p class="text-[11px] text-slate-500">直接揀選學生及關係，自動合併月結與每週通知。</p></div>
-              <button onclick="openPairSiblingsModal()" class="shrink-0 bg-amber-500 text-white text-xs font-bold px-3 py-2 rounded-xl">+ 配對關係</button>
+              <div><h3 class="font-black text-base text-slate-900">兄弟姊妹配對 (${familyGroups.length}組)</h3><p class="text-[11px] text-slate-500">統一入口管理合併關係，自動套用至月結與每週通知。</p></div>
+              <button onclick="openPairSiblingsModal('')" class="shrink-0 bg-amber-500 text-white text-xs font-bold px-3 py-2 rounded-xl">+ 配對關係</button>
             </div>
             <div class="space-y-2">${familyGroups.length > 0 ? familyGroups.map((fam, fIdx) => `
               <div class="p-3 rounded-2xl border border-amber-200 bg-amber-50/40 space-y-2">
@@ -4666,19 +4769,49 @@
       persistState(); showToast(`已移除時段「${target}」`); renderApp();
     }
 
-    function openPairSiblingsModal() {
+    // 統一兄弟姊妹配對單一入口（支援從學生編輯彈窗預選學生進入），並修復 JTI2.txt 尾端截斷
+    function openPairSiblingsModal(preselectStuId = '') {
       const candidates = state.students.filter(s => !s.archived);
       if (candidates.length < 2) return showToast('需要最少 2 位現役學生', false, true);
-      window._pairModalState = { candidates, selectedIds: [], relation: '姊妹' };
+      let selectedIds = [];
+      let relation = '姊妹';
+      if (preselectStuId) {
+        const target = candidates.find(s => s.id === preselectStuId);
+        if (target && target.siblingGroup) {
+          selectedIds = candidates.filter(s => s.siblingGroup === target.siblingGroup).map(s => s.id);
+          const existingRel = getSiblingRelationLabel(target.siblingGroup);
+          if (SIBLING_RELATION_OPTIONS.includes(existingRel)) relation = existingRel;
+        } else if (target) {
+          selectedIds = [target.id];
+        }
+      }
+      window._pairModalState = { candidates, selectedIds, relation };
       openModal(`
-        <div class="flex items-center justify-between mb-3"><h3 class="text-base font-black text-slate-900">配對兄弟姊妹關係</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button></div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-black text-slate-900">配對兄弟姊妹關係</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
+        </div>
         <div class="space-y-3.5 text-xs">
-          <div><label class="block font-bold text-slate-600 mb-1.5">1. 點選需要合併帳單嘅學生（可選 2 位或以上）</label><div class="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto">${candidates.map((s, idx) => `<button type="button" data-pair-idx="${idx}" onclick="togglePairModalStudent(${idx})" class="px-3 py-1.5 rounded-xl border font-bold bg-slate-50 text-slate-700 border-slate-200">${escapeHtml(s.name)}</button>`).join('')}</div></div>
-          <div><label class="block font-bold text-slate-600 mb-1.5">2. 選擇關係</label><div class="flex flex-wrap gap-1.5" id="pair-relation-chips">${SIBLING_RELATION_OPTIONS.map(rel => `<button type="button" data-rel="${rel}" onclick="setPairModalRelation('${rel}')" class="px-3 py-1.5 rounded-xl border font-bold ${rel === '姊妹' ? 'bg-amber-600 text-white border-amber-600' : 'bg-slate-50 text-slate-700 border-slate-200'}">${rel}</button>`).join('')}</div></div>
-          <button onclick="savePairSiblingsModal()" class="w-full bg-slate-900 text-white font-black py-3 rounded-2xl text-sm">確認配對並合併帳單</button>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1.5">1. 點選需要合併帳單嘅學生（可選 2 位或以上）</label>
+            <div class="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto">
+              ${candidates.map((s, idx) => {
+                const isSel = selectedIds.includes(s.id);
+                return `<button type="button" data-pair-idx="${idx}" onclick="togglePairModalStudent(${idx})" class="px-3 py-1.5 rounded-xl border font-bold ${isSel ? 'bg-orange-600 text-white border-orange-600 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}">${escapeHtml(s.name)}</button>`;
+              }).join('')}
+            </div>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1.5">2. 選擇關係</label>
+            <div class="flex flex-wrap gap-1.5" id="pair-relation-chips">
+              ${SIBLING_RELATION_OPTIONS.map(rel => `<button type="button" data-rel="${rel}" onclick="setPairModalRelation('${rel}')" class="px-3 py-1.5 rounded-xl border font-bold ${rel === relation ? 'bg-amber-600 text-white border-amber-600' : 'bg-slate-50 text-slate-700 border-slate-200'}">${rel}</button>`).join('')}
+            </div>
+          </div>
+          <button onclick="savePairSiblingsModal()" class="w-full bg-slate-900 text-white font-black py-3 rounded-2xl text-sm">確認配對關係</button>
         </div>
       `);
     }
+
     function togglePairModalStudent(idx) {
       const st = window._pairModalState;
       const id = st.candidates[idx].id;
@@ -4714,7 +4847,7 @@
       if (!fam) return;
       state.students.forEach(s => { if (s.siblingGroup === fam.groupName) s.siblingGroup = ''; });
       if (state.settings.siblingMeta) delete state.settings.siblingMeta[fam.groupName];
-      persistState(); renderApp(); showToast(`已解除合併關係`);
+      persistState(); renderApp(); showToast('已解除合併關係');
     }
 
     function openTierModal(idx) {
@@ -4733,8 +4866,8 @@
       `);
     }
     function savePricingTier(idx) {
-      const hours = Number(document.getElementById('tier-hours').value) || 1;
-      const fee = Math.max(0, Number(document.getElementById('tier-fee').value) || 0);
+      const hours = toPosNum(document.getElementById('tier-hours').value, 1);
+      const fee = Math.max(0, toNonNegNum(document.getElementById('tier-fee').value, 0));
       const isTrial = Boolean(document.getElementById('tier-trial').checked);
       const color = document.getElementById('tier-color').value || 'slate';
       const label = document.getElementById('tier-label').value.trim() || `${isTrial ? '試堂' : ''}${hours}小時 $${fee}`;
@@ -4756,8 +4889,16 @@
         <div class="flex items-center justify-between mb-3"><h3 class="text-lg font-black text-slate-900">設定本機 4 位數字密碼</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button></div>
         <p class="text-xs text-slate-500 mb-3">啟用後頂部會出現 🔒 手動鎖定掣，重新開啟網頁時需輸入密碼。</p>
         <input type="password" inputmode="numeric" maxlength="4" id="new-pin-input" placeholder="輸入 4 位數字" class="w-full border border-slate-300 rounded-xl px-4 py-3 text-center text-xl font-black tracking-[0.5em] mb-4" />
-        <button onclick="const v=document.getElementById('new-pin-input').value.trim(); if(!/^\\d{4}$/.test(v)){showToast('請輸入準確 4 位數字',false,true);return;} safeSetStorage(PIN_STORAGE_KEY,v); closeModal(); showToast('已啟用本機密碼鎖'); renderApp();" class="w-full bg-slate-900 text-white font-bold py-3 rounded-2xl text-sm">確認啟用密碼鎖</button>
+        <button onclick="saveNewPin()" class="w-full bg-slate-900 text-white font-bold py-3 rounded-2xl text-sm">確認啟用密碼鎖</button>
       `);
+    }
+    function saveNewPin() {
+      const v = (document.getElementById('new-pin-input')?.value || '').trim();
+      if (!/^\d{4}$/.test(v)) return showToast('請輸入準確 4 位數字', false, true);
+      safeSetStorage(PIN_STORAGE_KEY, v);
+      closeModal();
+      showToast('已啟用本機密碼鎖');
+      renderApp();
     }
 
     function confirmWipeAllData() {
@@ -4772,13 +4913,14 @@
     function wipeAllData() {
       safeRemoveStorage(STORAGE_KEY);
       undoAction = null; state = createEmptyShellState();
-      uiState.searchQuery = ''; uiState.rollcallGroupFilter = ''; uiState.filterMode = 'all'; uiState.billingFilter = 'all'; uiState.chipsScrollLeftByMonth = {}; uiState.weeklySelectedIds = null;
+      uiState.searchQuery = ''; uiState.rollcallGroupFilter = ''; uiState.filterMode = 'all'; uiState.billingFilter = 'all'; uiState.chipsScrollLeftByMonth = {};
+      resetWeeklySelectionState();
       updateDynamicAppIcon(); closeModal(); renderApp(); showToast('已清空並還原空白外殼');
     }
 
     /**
      * =========================================================================
-     * 17. 學生新增／編輯表單（含常規上課星期 5 粒預設快選 + 兄弟姊妹免手打）
+     * 17. 學生新增／編輯表單（統一復用常規星期元件 + 單一兄弟姊妹配對入口）
      * =========================================================================
      */
     function toggleStuFormRegularDay(dayNum) {
@@ -4806,7 +4948,10 @@
       const tiers = getPricingTiers();
       const allGroups = getAllDefinedGroups();
       const stuGroups = getStudentGroups(stu);
-      const currentDefaultKey = `${Number(stu.defaultHours) || 2}_${Number(stu.defaultFee) || 150}`;
+      // 修正：保留 $0 預設收費級別
+      const curHours = toPosNum(stu.defaultHours, 2);
+      const curFee = toNonNegNum(stu.defaultFee, 150);
+      const currentDefaultKey = `${curHours}_${curFee}`;
       const mkStats = isEdit ? getStudentMakeupStats(stu.id) : { pendingLeaves: 0, usedMakeups: 0, offset: 0, balance: 0 };
       const pkStats = isEdit ? getStudentPackageStats(stu.id) : { used: 0, purchased: 0, remaining: 0 };
       window._stuFormRegularDays = Array.isArray(stu.regularDays) ? [...stu.regularDays] : [];
@@ -4815,50 +4960,37 @@
         const val = `${t.hours}_${t.fee}`;
         return `<option value="${val}" ${val === currentDefaultKey ? 'selected' : ''}>${escapeHtml(t.label)}</option>`;
       });
-      if (!tiers.some(t => !t.isTrial && `${t.hours}_${t.fee}` === currentDefaultKey)) presetTierOptions.unshift(`<option value="${currentDefaultKey}" selected>${stu.defaultHours}小時 $${stu.defaultFee}</option>`);
+      if (!tiers.some(t => !t.isTrial && `${t.hours}_${t.fee}` === currentDefaultKey)) {
+        presetTierOptions.unshift(`<option value="${currentDefaultKey}" selected>${curHours}小時 $${curFee}</option>`);
+      }
 
-      const otherStudents = state.students.filter(s => !isEdit || s.id !== stu.id);
-      const currentGroup = String(stu.siblingGroup || '').trim();
-      const linkedIds = currentGroup ? otherStudents.filter(s => s.siblingGroup === currentGroup).map(s => s.id) : [];
-      const currentRelation = currentGroup ? getSiblingRelationLabel(currentGroup) : '姊妹';
-      window._stuFormSiblingState = {
-        originalGroup: currentGroup, linkedIds,
-        relation: SIBLING_RELATION_OPTIONS.includes(currentRelation) ? currentRelation : '姊妹',
-        otherStudents, existingFamilies: getAllSiblingGroupsInfo().filter(f => f.groupName !== currentGroup)
-      };
-
-      const renderSibInner = () => {
-        const hasLinks = linkedIds.length > 0;
-        const otherChips = otherStudents.map((os, idx) => `<button type="button" data-sib-stu-idx="${idx}" onclick="toggleStuFormSibling(${idx})" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold ${linkedIds.includes(os.id) ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-700 border-slate-200'}">${linkedIds.includes(os.id) ? '✓ ' : ''}${escapeHtml(os.name)}</button>`).join('');
-        const famQuick = window._stuFormSiblingState.existingFamilies.map((fam, fIdx) => `<button type="button" onclick="pickStuFormFamilyGroup(${fIdx})" class="px-2 py-1 rounded-lg bg-white border border-amber-300 text-amber-800 text-[10px] font-bold">加入「${escapeHtml(getSiblingGroupDisplayText(fam))}」</button>`).join('');
-        return `
-          <div class="flex items-center justify-between"><div class="font-black text-amber-900">兄弟姊妹／合併帳單（免手打）</div>${hasLinks ? `<button type="button" onclick="clearStuFormSiblings()" class="px-2 py-0.5 rounded-lg bg-white text-rose-600 border border-rose-200 text-[10px] font-bold">改回獨立</button>` : ''}</div>
-          ${famQuick ? `<div class="flex flex-wrap gap-1 pt-1">${famQuick}</div>` : ''}
-          ${otherStudents.length > 0 ? `<div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pt-1" id="stu-sib-chips">${otherChips}</div><div id="stu-sib-rel-wrap" class="pt-2 border-t border-amber-200/70 ${hasLinks ? '' : 'hidden'}"><div class="flex flex-wrap gap-1" id="stu-sib-rel-chips">${SIBLING_RELATION_OPTIONS.map(rel => `<button type="button" data-stu-rel="${rel}" onclick="setStuFormSiblingRelation('${rel}')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold border ${window._stuFormSiblingState.relation === rel ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-600 border-slate-200'}">${rel}</button>`).join('')}</div></div>` : '<div class="text-[10px] text-amber-700/80">多於一位學生後可直接點選配對</div>'}
-        `;
-      };
+      const otherSibs = (isEdit && stu.siblingGroup)
+        ? state.students.filter(x => x.id !== stu.id && x.siblingGroup === stu.siblingGroup).map(x => x.name)
+        : [];
+      const siblingSummaryHtml = isEdit
+        ? `
+          <div class="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-black text-amber-900">兄弟姊妹／合併帳單</div>
+              <div class="text-[10px] text-amber-800 mt-0.5 truncate">${stu.siblingGroup && otherSibs.length > 0 ? `${escapeHtml(getSiblingRelationLabel(stu.siblingGroup))}：${escapeHtml(otherSibs.join('、'))}` : '目前為獨立帳單'}</div>
+            </div>
+            <button type="button" onclick="openPairSiblingsModal('${stu.id}')" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-[11px]">前往配對</button>
+          </div>
+        `
+        : `<div class="p-2.5 rounded-2xl bg-amber-50/60 border border-amber-200 text-[10px] text-amber-800">如需合併兄弟姊妹帳單，儲存後可於「學生設定 → 兄弟姊妹配對」統一配對。</div>`;
 
       return `
         <div class="space-y-3 text-xs">
           <div><label class="block font-bold text-slate-600 mb-1">學生姓名 *</label><input type="text" id="stu-form-name" value="${escapeHtml(stu.name || '')}" placeholder="輸入學生姓名" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold" /></div>
           <div><label class="block font-bold text-slate-600 mb-1">預設收費級別</label><select id="stu-form-default-tier" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold bg-white">${presetTierOptions.join('')}</select></div>
 
-          <!-- 常規上課星期（驅動每週通知自動分流） -->
+          <!-- 常規上課星期（復用共用元件） -->
           <div class="p-3 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2">
             <div class="font-black text-blue-900">常規上課星期（每週通知自動分流）</div>
-            <div class="grid grid-cols-7 gap-1" id="stu-reg-days-chips">
-              ${[{ d: 1, t: '一' }, { d: 2, t: '二' }, { d: 3, t: '三' }, { d: 4, t: '四' }, { d: 5, t: '五' }, { d: 6, t: '六' }, { d: 0, t: '日' }].map(w => `<button type="button" data-reg-day="${w.d}" onclick="toggleStuFormRegularDay(${w.d})" class="py-2 rounded-xl border text-xs font-black ${window._stuFormRegularDays.includes(w.d) ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}">${w.t}</button>`).join('')}
-            </div>
-            <div class="flex flex-wrap gap-1 pt-0.5">
-              <button type="button" onclick="applyStuFormRegularDaysPreset([5])" class="px-2 py-1 rounded-lg bg-white border border-blue-200 text-blue-800 text-[10px] font-bold">淨係五</button>
-              <button type="button" onclick="applyStuFormRegularDaysPreset([6])" class="px-2 py-1 rounded-lg bg-white border border-blue-200 text-blue-800 text-[10px] font-bold">淨係六(Studio)</button>
-              <button type="button" onclick="applyStuFormRegularDaysPreset([0])" class="px-2 py-1 rounded-lg bg-white border border-blue-200 text-blue-800 text-[10px] font-bold">淨係日</button>
-              <button type="button" onclick="applyStuFormRegularDaysPreset([5,6,0])" class="px-2 py-1 rounded-lg bg-white border border-blue-200 text-blue-800 text-[10px] font-bold">五、六、日</button>
-              <button type="button" onclick="applyStuFormRegularDaysPreset([])" class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-500 text-[10px] font-bold">清除</button>
-            </div>
+            ${renderWeekdayChipsAndPresetsHtml('stu-reg-days-chips', window._stuFormRegularDays, 'toggleStuFormRegularDay', 'applyStuFormRegularDaysPreset', 'data-reg-day')}
           </div>
 
-          <div id="stu-sib-picker-box" class="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">${renderSibInner()}</div>
+          ${siblingSummaryHtml}
           <div><label class="block font-bold text-slate-600 mb-1">家長 WhatsApp 電話（僅存本機，8位數自動加 852）</label><input type="tel" id="stu-form-phone" value="${escapeHtml(stu.parentPhone || '')}" placeholder="例如：8位數香港電話（留空則手動選聯絡人）" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-medium" /></div>
           <div>
             <label class="block font-bold text-slate-600 mb-1">所屬班別／分組（選填）</label>
@@ -4868,7 +5000,7 @@
           <div class="p-3 rounded-2xl bg-teal-50/70 border border-teal-200 space-y-2">
             <label class="flex items-center justify-between cursor-pointer"><div><div class="font-black text-teal-900">啟用套票扣堂模式</div><div class="text-[10px] text-teal-700">點名預設扣 1 堂 ($0)</div></div><input type="checkbox" id="stu-form-pkg-enabled" ${stu.usePackage ? 'checked' : ''} onchange="document.getElementById('stu-pkg-fields').classList.toggle('hidden', !this.checked)" class="w-5 h-5 accent-teal-600" /></label>
             <div id="stu-pkg-fields" class="${stu.usePackage ? '' : 'hidden'} space-y-2 pt-2 border-t border-teal-200/70">
-              <div class="flex items-center gap-2"><div class="flex-1"><label class="block text-[10px] font-bold text-teal-800 mb-0.5">累計已購總堂數${isEdit ? `（已扣 ${pkStats.used}）` : ''}</label><input type="number" min="0" id="stu-form-pkg-total" value="${Number(stu.packagePurchased) || 0}" class="w-full border border-teal-300 rounded-xl px-3 py-1.5 text-sm font-black bg-white" /></div><button type="button" onclick="const inp=document.getElementById('stu-form-pkg-total'); inp.value=(Number(inp.value)||0)+10; showToast('已增加 10 堂（按儲存生效）');" class="mt-4 px-3 py-2 rounded-xl bg-teal-600 text-white font-black text-xs">+10 堂</button></div>
+              <div class="flex items-center gap-2"><div class="flex-1"><label class="block text-[10px] font-bold text-teal-800 mb-0.5">累計已購總堂數${isEdit ? `（已扣 ${pkStats.used}）` : ''}</label><input type="number" min="0" id="stu-form-pkg-total" value="${toNonNegNum(stu.packagePurchased, 0)}" class="w-full border border-teal-300 rounded-xl px-3 py-1.5 text-sm font-black bg-white" /></div><button type="button" onclick="const inp=document.getElementById('stu-form-pkg-total'); inp.value=(Number(inp.value)||0)+10; showToast('已增加 10 堂（按儲存生效）');" class="mt-4 px-3 py-2 rounded-xl bg-teal-600 text-white font-black text-xs">+10 堂</button></div>
               <input type="text" id="stu-form-pkg-note" value="${escapeHtml(stu.packageNote || '')}" placeholder="備註（例如：10堂套票）" class="w-full border border-teal-200 rounded-xl px-3 py-1.5 text-xs bg-white" />
             </div>
           </div>
@@ -4885,48 +5017,6 @@
       document.getElementById('stu-mk-balance-label').textContent = (Number(inp.dataset.base) || 0) + newOffset;
     }
 
-    function refreshStuFormSiblingUI() {
-      const st = window._stuFormSiblingState;
-      document.querySelectorAll('#stu-sib-chips button[data-sib-stu-idx]').forEach(btn => {
-        const os = st.otherStudents[Number(btn.dataset.sibStuIdx)];
-        const checked = st.linkedIds.includes(os.id);
-        btn.className = `px-2.5 py-1.5 rounded-xl border text-[11px] font-bold ${checked ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-700 border-slate-200'}`;
-        btn.textContent = `${checked ? '✓ ' : ''}${os.name}`;
-      });
-      const relWrap = document.getElementById('stu-sib-rel-wrap');
-      if (relWrap) relWrap.classList.toggle('hidden', st.linkedIds.length === 0);
-      document.querySelectorAll('#stu-sib-rel-chips button[data-stu-rel]').forEach(btn => btn.className = `px-2.5 py-1 rounded-lg text-[10px] font-bold border ${btn.dataset.stuRel === st.relation ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-600 border-slate-200'}`);
-    }
-    function toggleStuFormSibling(idx) {
-      const st = window._stuFormSiblingState; const id = st.otherStudents[idx].id;
-      const pos = st.linkedIds.indexOf(id);
-      if (pos >= 0) st.linkedIds.splice(pos, 1); else st.linkedIds.push(id);
-      refreshStuFormSiblingUI();
-    }
-    function pickStuFormFamilyGroup(fIdx) {
-      const st = window._stuFormSiblingState; const fam = st.existingFamilies[fIdx];
-      st.linkedIds = fam.members.map(m => m.id);
-      st.relation = SIBLING_RELATION_OPTIONS.includes(fam.relation) ? fam.relation : '兄弟姊妹';
-      refreshStuFormSiblingUI();
-    }
-    function clearStuFormSiblings() { window._stuFormSiblingState.linkedIds = []; refreshStuFormSiblingUI(); }
-    function setStuFormSiblingRelation(rel) { window._stuFormSiblingState.relation = rel; refreshStuFormSiblingUI(); }
-
-    function applyStudentSiblingSelection(targetStu) {
-      const st = window._stuFormSiblingState;
-      const selectedIds = (st && st.linkedIds) || [];
-      if (selectedIds.length === 0) { targetStu.siblingGroup = ''; cleanupSingletonSiblingGroups(); return; }
-      const linked = state.students.filter(s => s.id !== targetStu.id && selectedIds.includes(s.id));
-      if (linked.length === 0) { targetStu.siblingGroup = ''; cleanupSingletonSiblingGroups(); return; }
-      const g = (st.originalGroup && st.originalGroup.trim()) || linked.map(s => String(s.siblingGroup || '').trim()).find(Boolean) || generateFamilyGroupId();
-      state.students.forEach(s => { if (s.id !== targetStu.id && s.siblingGroup === g && !selectedIds.includes(s.id)) s.siblingGroup = ''; });
-      targetStu.siblingGroup = g;
-      linked.forEach(s => { s.siblingGroup = g; });
-      if (!state.settings.siblingMeta) state.settings.siblingMeta = {};
-      state.settings.siblingMeta[g] = st.relation || '兄弟姊妹';
-      cleanupSingletonSiblingGroups();
-    }
-
     function collectStudentFormData() {
       const name = document.getElementById('stu-form-name').value.trim();
       const [hStr, fStr] = document.getElementById('stu-form-default-tier').value.split('_');
@@ -4939,12 +5029,14 @@
       }
       const mkInp = document.getElementById('stu-form-mk-offset');
       return {
-        name, defaultHours: Number(hStr) || 2, defaultFee: Number(fStr) || 150,
+        name,
+        defaultHours: toPosNum(hStr, 2),
+        defaultFee: toNonNegNum(fStr, 150),
         regularDays: Array.isArray(window._stuFormRegularDays) ? [...window._stuFormRegularDays] : [],
         parentPhone: document.getElementById('stu-form-phone').value.trim(),
         groups: Array.from(new Set([...checkedGroups, ...added])),
         usePackage: Boolean(document.getElementById('stu-form-pkg-enabled').checked),
-        packagePurchased: Math.max(0, Number(document.getElementById('stu-form-pkg-total').value) || 0),
+        packagePurchased: Math.max(0, toNonNegNum(document.getElementById('stu-form-pkg-total').value, 0)),
         packageNote: document.getElementById('stu-form-pkg-note').value.trim(),
         makeupOffset: mkInp ? (Number(mkInp.value) || 0) : 0
       };
@@ -4957,7 +5049,7 @@
       const form = collectStudentFormData();
       if (!form.name) return showToast('請輸入學生姓名', false, true);
       const newStu = { id: 's_' + Date.now(), ...form, siblingGroup: '', archived: false, archivedAt: null };
-      state.students.push(newStu); applyStudentSiblingSelection(newStu);
+      state.students.push(newStu);
       persistState(); closeModal(); renderApp(); showToast(`已新增學生：${form.name}`);
     }
     function openEditStudentModal(studentId) {
@@ -4971,7 +5063,7 @@
       const form = collectStudentFormData();
       if (!form.name) return showToast('請輸入學生姓名', false, true);
       setUndoSnapshot({ type: 'student', studentId, student: deepClone(stu) });
-      Object.assign(stu, form); applyStudentSiblingSelection(stu);
+      Object.assign(stu, form);
       persistState(); closeModal(); renderApp(); showToast('學生資料已更新', true);
     }
     function confirmArchiveStudent(studentId) {
@@ -4989,7 +5081,24 @@
     function confirmHardDeleteStudent(studentId) {
       const stu = state.students.find(s => s.id === studentId);
       if (!stu) return;
-      openModal(`<div class="text-center py-2"><h3 class="text-base font-black text-rose-600">徹底刪除「${escapeHtml(stu.name)}」？</h3><p class="text-xs text-slate-500 mt-1.5 mb-5">警告：徹底刪除會令過往帳單不再計入該學生金額。</p><div class="grid grid-cols-2 gap-2.5"><button onclick="closeModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">取消</button><button onclick="state.students=state.students.filter(s=>s.id!=='${studentId}'); cleanupSingletonSiblingGroups(); persistState(); closeModal(); renderApp(); showToast('已徹底刪除學生');" class="py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs">徹底刪除</button></div></div>`);
+      openModal(`<div class="text-center py-2"><h3 class="text-base font-black text-rose-600">徹底刪除「${escapeHtml(stu.name)}」？</h3><p class="text-xs text-slate-500 mt-1.5 mb-5">警告：徹底刪除會一併移除該學生所有課堂出席／請假／獨立收款紀錄，無法復原。</p><div class="grid grid-cols-2 gap-2.5"><button onclick="closeModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">取消</button><button onclick="hardDeleteStudent('${studentId}')" class="py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs">徹底刪除</button></div></div>`);
+    }
+    // 修正：同步清除所有課堂殘留 records[studentId]、獨立 paidStatus 及 weeklyParentOverrides
+    function hardDeleteStudent(studentId) {
+      state.students = state.students.filter(s => s.id !== studentId);
+      state.sessions.forEach(ses => {
+        if (ses.records && Object.prototype.hasOwnProperty.call(ses.records, studentId)) {
+          delete ses.records[studentId];
+        }
+      });
+      const stuPaidSuffix = `_stu_${studentId}`;
+      Object.keys(state.paidStatus || {}).forEach(k => {
+        if (k.endsWith(stuPaidSuffix)) delete state.paidStatus[k];
+      });
+      delete uiState.weeklyParentOverrides[`stu_${studentId}`];
+      cleanupSingletonSiblingGroups();
+      persistState(); closeModal(); renderApp();
+      showToast('已徹底刪除學生及其關聯紀錄');
     }
 
     /**
