@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="JTI點名通" />
-  <title>教練點名通 v3.1（私隱安全版）</title>
+  <title>教練點名通 v3.2（私隱安全版）</title>
   <link rel="apple-touch-icon" id="dynamic-touch-icon" href="" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -968,7 +968,13 @@
         if (!map[g]) map[g] = { groupName: g, relation: getSiblingRelationLabel(g), members: [] };
         map[g].members.push(stu);
       });
-      return Object.values(map).sort((a, b) => b.members.length - a.members.length || a.groupName.localeCompare(b.groupName, 'zh-HK'));
+      return Object.values(map).filter(info => info.members.length >= 2).sort((a, b) => b.members.length - a.members.length || a.groupName.localeCompare(b.groupName, 'zh-HK'));
+    }
+
+    function isMergedSiblingGroup(groupName) {
+      const g = String(groupName || '').trim();
+      if (!g || !(state.settings && state.settings.mergeSiblings)) return false;
+      return state.students.filter(s => String(s.siblingGroup || '').trim() === g).length >= 2;
     }
 
     function getSiblingGroupDisplayText(info) { return info ? info.members.map(m => m.name).join('、') : ''; }
@@ -1013,7 +1019,7 @@
         const rec = ses.records && ses.records[stuId];
         if (!rec) return;
         if (isLeaveRecord(rec) && rec.needsMakeup) pendingLeaves += 1;
-        if (isPresentRecord(rec) && rec.isMakeup) usedMakeups += 1;
+        if (isPresentRecord(rec) && rec.isMakeup) usedMakeups += (Number(rec.makeupCount) || 1);
       });
       const offset = Number(stu && stu.makeupOffset) || 0;
       return { pendingLeaves, usedMakeups, offset, balance: pendingLeaves - usedMakeups + offset };
@@ -1024,15 +1030,17 @@
       let used = 0;
       state.sessions.forEach(ses => {
         const rec = ses.records && ses.records[stuId];
-        if (isPresentRecord(rec) && rec.isPackage) used += 1;
+        if (isPresentRecord(rec) && rec.isPackage) used += (Number(rec.packageCount) || 1);
       });
       const purchased = toNonNegNum(stu && stu.packagePurchased, 0);
       return { enabled: Boolean(stu && stu.usePackage), purchased, used, remaining: purchased - used };
     }
 
     function normalizeWhatsAppPhone(raw) {
-      const digits = String(raw || '').replace(/\D/g, '');
+      let digits = String(raw || '').replace(/\D/g, '');
       if (!digits) return '';
+      if (digits.startsWith('00')) digits = digits.slice(2);
+      if (/^0852\d{8}$/.test(digits)) digits = digits.slice(1);
       if (digits.length === 8) return `852${digits}`;
       if (digits.length >= 10) return digits;
       return '';
@@ -1117,7 +1125,7 @@
 
     function normalizeSessionObject(ses, studentsRef = []) {
       const dateStr = String(ses.date || '');
-      const monthStr = ses.month || (dateStr ? dateStr.slice(0, 7) : getCurrentSystemMonth());
+      const monthStr = /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr.slice(0, 7) : (ses.month || getCurrentSystemMonth());
       let timeSlot = String(ses.timeSlot || '').trim();
       if (!timeSlot && (ses.startTime || ses.endTime)) {
         timeSlot = [ses.startTime, ses.endTime].filter(Boolean).join('-');
@@ -1196,6 +1204,7 @@
       weeklyParentOverrides: {}
     };
     let undoAction = null;
+    let storageCorrupt = false;
 
     function resetWeeklySelectionState() {
       uiState.weeklySelectedIds = null;
@@ -1208,6 +1217,47 @@
       return clean;
     }
 
+    // 匯入／舊資料 id 安全化：唔合規或重複 id 重新產生，並同步 remap records 同 paidStatus
+    function sanitizeStateIds() {
+      const validId = id => /^[A-Za-z0-9_-]+$/.test(String(id || ''));
+      const seenStu = new Set(); const stuRemap = {};
+      state.students.forEach((stu, i) => {
+        const oldId = String(stu.id || '');
+        if (!validId(oldId) || seenStu.has(oldId)) {
+          const nid = `s_imp_${Date.now().toString(36)}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+          if (oldId && !(oldId in stuRemap)) stuRemap[oldId] = nid;
+          stu.id = nid;
+        }
+        seenStu.add(stu.id);
+      });
+      const seenSes = new Set(); const sesRemap = {};
+      state.sessions.forEach((ses, i) => {
+        const oldId = String(ses.id || '');
+        if (!validId(oldId) || seenSes.has(oldId)) {
+          const nid = `ses_imp_${Date.now().toString(36)}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+          if (oldId && !(oldId in sesRemap)) sesRemap[oldId] = nid;
+          ses.id = nid;
+        }
+        seenSes.add(ses.id);
+        if (ses.records && typeof ses.records === 'object') {
+          const next = {};
+          Object.entries(ses.records).forEach(([k, v]) => { next[stuRemap[k] || k] = v; });
+          ses.records = next;
+        }
+      });
+      if (state.selectedSessionId && sesRemap[state.selectedSessionId]) state.selectedSessionId = sesRemap[state.selectedSessionId];
+      if (state.paidStatus && typeof state.paidStatus === 'object') {
+        Object.keys(state.paidStatus).forEach(k => {
+          Object.entries(stuRemap).forEach(([oldId, nid]) => {
+            if (k.endsWith(`_stu_${oldId}`)) {
+              state.paidStatus[k.slice(0, k.length - oldId.length) + nid] = state.paidStatus[k];
+              delete state.paidStatus[k];
+            }
+          });
+        });
+      }
+    }
+
     function initializeApp() {
       state = createEmptyShellState();
       const savedRaw = safeGetStorage(STORAGE_KEY);
@@ -1216,7 +1266,7 @@
           const parsed = JSON.parse(savedRaw);
           if (parsed && typeof parsed === 'object') {
             const pSet = parsed.settings || {};
-            const normStudents = Array.isArray(parsed.students) ? parsed.students.map(normalizeStudentObject) : [];
+            const normStudents = Array.isArray(parsed.students) ? parsed.students.filter(x => x && typeof x === 'object').map(normalizeStudentObject) : [];
             state = {
               ...state,
               ...parsed,
@@ -1234,15 +1284,22 @@
                 receiptOptions: { ...state.settings.receiptOptions, ...(pSet.receiptOptions || {}) }
               },
               students: normStudents,
-              sessions: Array.isArray(parsed.sessions) ? parsed.sessions.map(s => normalizeSessionObject(s, normStudents)) : [],
+              sessions: Array.isArray(parsed.sessions) ? parsed.sessions.filter(x => x && typeof x === 'object').map(s => normalizeSessionObject(s, normStudents)) : [],
               paidStatus: normalizePaidStatusMap(parsed.paidStatus),
               weekNotes: (parsed.weekNotes && typeof parsed.weekNotes === 'object') ? deepClone(parsed.weekNotes) : (pSet.weekNotes && typeof pSet.weekNotes === 'object' ? deepClone(pSet.weekNotes) : {}),
               weekNotified: (parsed.weekNotified && typeof parsed.weekNotified === 'object') ? deepClone(parsed.weekNotified) : (pSet.weekNotified && typeof pSet.weekNotified === 'object' ? deepClone(pSet.weekNotified) : {})
             };
           }
-        } catch (e) {}
+        } catch (e) {
+          storageCorrupt = true;
+          try { safeSetStorage(STORAGE_KEY + '_corrupt_backup', savedRaw); } catch (e2) {}
+          setTimeout(() => showToast('⚠️ 本機資料讀取失敗，已保留原始副本，請匯入備份檔還原', false, true), 500);
+        }
       }
 
+      sanitizeStateIds();
+      cleanupSingletonSiblingGroups();
+      if (!/^\d{4}-\d{2}$/.test(String(state.currentMonth || ''))) state.currentMonth = getCurrentSystemMonth();
       uiState.reportYear = parseInt(state.currentMonth.slice(0, 4), 10) || new Date().getFullYear();
       ensureValidSelectedSession();
       syncGroupFilterWithSelectedSession();
@@ -1254,6 +1311,7 @@
     }
 
     function persistState() {
+      if (storageCorrupt) return false; // 損壞資料未還原前唔覆寫主 key
       return safeSetStorage(STORAGE_KEY, JSON.stringify(state));
     }
 
@@ -1410,7 +1468,7 @@
       return Array.from(new Set(parts)).join('；');
     }
 
-    function mergeRecords(r1 = {}, r2 = {}) {
+    function mergeRecords(r1 = {}, r2 = {}, sumFees = false) {
       const out = deepClone(r1 || {});
       Object.entries(r2 || {}).forEach(([stuId, rec2]) => {
         if (!rec2) return;
@@ -1424,6 +1482,21 @@
             ...rec1,
             leaveReason: mergeNotes(rec1.leaveReason, rec2.leaveReason),
             needsMakeup: Boolean(rec1.needsMakeup || rec2.needsMakeup)
+          };
+        } else if (sumFees && isPresentRecord(rec1) && isPresentRecord(rec2)) {
+          const pkgCount = (rec1.isPackage ? (Number(rec1.packageCount) || 1) : 0) + (rec2.isPackage ? (Number(rec2.packageCount) || 1) : 0);
+          const mkCount = (rec1.isMakeup ? (Number(rec1.makeupCount) || 1) : 0) + (rec2.isMakeup ? (Number(rec2.makeupCount) || 1) : 0);
+          out[stuId] = {
+            ...rec1,
+            status: 'present',
+            hours: Math.round((toPosNum(rec1.hours, 0) + toPosNum(rec2.hours, 0)) * 100) / 100,
+            fee: Math.round((toNonNegNum(rec1.fee, 0) + toNonNegNum(rec2.fee, 0)) * 100) / 100,
+            isTrial: Boolean(rec1.isTrial && rec2.isTrial),
+            isPackage: pkgCount > 0,
+            isMakeup: mkCount > 0,
+            packageCount: pkgCount,
+            makeupCount: mkCount,
+            classCount: (Number(rec1.classCount) || 1) + (Number(rec2.classCount) || 1)
           };
         }
       });
@@ -1449,7 +1522,7 @@
           if (rB.start <= rA.end && rB.end >= rA.start) {
             ses.timeSlot = `${minutesToTimeStr(Math.min(rA.start, rB.start))}-${minutesToTimeStr(Math.max(rA.end, rB.end))}`;
             ses.note = mergeNotes(ses.note, incomingSes.note);
-            ses.records = mergeRecords(ses.records, incomingSes.records);
+            ses.records = mergeRecords(ses.records, incomingSes.records, true);
             if (!ses.groupTag && incomingSes.groupTag) ses.groupTag = incomingSes.groupTag;
             return { action: 'merged', session: ses };
           }
@@ -1635,7 +1708,7 @@
       if (!data) return closeModal();
 
       const impSet = data.settings || {};
-      const normStudents = data.students.map(normalizeStudentObject);
+      const normStudents = data.students.filter(x => x && typeof x === 'object').map(normalizeStudentObject);
       state.settings = {
         orgName: impSet.orgName || 'JTI',
         regionLabel: migrateRegionLabel(impSet.regionLabel),
@@ -1652,10 +1725,13 @@
         receiptOptions: { showMonth: true, showClassCount: true, showDates: true, showLeaveNote: true, ...(impSet.receiptOptions || {}) }
       };
       state.students = normStudents;
-      state.sessions = data.sessions.map(s => normalizeSessionObject(s, normStudents));
+      state.sessions = data.sessions.filter(x => x && typeof x === 'object').map(s => normalizeSessionObject(s, normStudents));
+      sanitizeStateIds();
       state.paidStatus = normalizePaidStatusMap(data.paidStatus);
       state.weekNotes = (data.weekNotes && typeof data.weekNotes === 'object') ? deepClone(data.weekNotes) : ((impSet.weekNotes && typeof impSet.weekNotes === 'object') ? deepClone(impSet.weekNotes) : {});
       state.weekNotified = (data.weekNotified && typeof data.weekNotified === 'object') ? deepClone(data.weekNotified) : ((impSet.weekNotified && typeof impSet.weekNotified === 'object') ? deepClone(impSet.weekNotified) : {});
+      if (data.hideZeroBills !== undefined) state.hideZeroBills = Boolean(data.hideZeroBills);
+      if (['compact', 'detailed', 'template'].includes(data.messageFormat)) state.messageFormat = data.messageFormat;
       state.lastBackupAt = data.lastBackupAt || data.exportedAt || new Date().toISOString();
       uiState.chipsScrollLeftByMonth = {};
       resetWeeklySelectionState();
@@ -1668,6 +1744,8 @@
         uiState.currentWeekMonday = getMondayOfDateStr(lastDate);
       }
 
+      cleanupSingletonSiblingGroups();
+      storageCorrupt = false;
       undoAction = null;
       ensureValidSelectedSession();
       syncGroupFilterWithSelectedSession();
@@ -1685,7 +1763,7 @@
       persistState();
       const payload = {
         app: 'CoachAttendancePrivacyEdition',
-        version: '3.1',
+        version: '3.2',
         exportedAt: nowIso,
         lastBackupAt: nowIso,
         settings: state.settings,
@@ -1693,7 +1771,9 @@
         sessions: state.sessions,
         paidStatus: state.paidStatus,
         weekNotes: state.weekNotes,
-        weekNotified: state.weekNotified
+        weekNotified: state.weekNotified,
+        hideZeroBills: state.hideZeroBills,
+        messageFormat: state.messageFormat
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -1797,7 +1877,7 @@
     }
 
     function downloadCSVFile(rows, filename) {
-      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const csv = '\uFEFF' + rows.map(r => r.map(v => { const t = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; }).join(',')).join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -2099,13 +2179,7 @@
         const info = getSessionChipViewData(ses);
         return `<button type="button" data-session-id="${escapeHtml(ses.id)}" onclick="selectSessionByEl(this)" class="${info.btnClass}">${info.innerHtml}</button>`;
       }).join('');
-      return `
-        <button onclick="openAddSessionModal('single')" class="shrink-0 px-3.5 py-2.5 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white font-bold text-xs shadow-md flex flex-col items-center justify-center">
-          <span class="text-sm leading-none mb-0.5">+</span>
-          <span class="whitespace-nowrap">新增一堂</span>
-        </button>
-        ${chips}
-      `;
+      return chips;
     }
 
     function syncSessionChipsBar() {
@@ -2365,8 +2439,14 @@
               <span>${formatMonthLabel(state.currentMonth)}共 ${monthSessions.length} 堂</span>
               ${hasMergeable ? `<button onclick="triggerManualMergeSessions()" class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 font-extrabold">🔗 偵測到連場・合併</button>` : ''}
             </div>
-            <div id="rollcall-session-chips" data-month="${state.currentMonth}" onscroll="handleChipsScroll(this)" class="flex items-center space-x-2 overflow-x-auto no-scrollbar pb-2 mb-1">
-              ${buildSessionChipsHtml()}
+            <div class="flex items-stretch gap-2 pb-2 mb-1">
+              <button onclick="openAddSessionModal('single')" class="shrink-0 px-3.5 py-2.5 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white font-bold text-xs shadow-md flex flex-col items-center justify-center">
+                <span class="text-sm leading-none mb-0.5">+</span>
+                <span class="whitespace-nowrap">新增一堂</span>
+              </button>
+              <div id="rollcall-session-chips" data-month="${state.currentMonth}" onscroll="handleChipsScroll(this)" class="flex items-center space-x-2 overflow-x-auto no-scrollbar flex-1 min-w-0">
+                ${buildSessionChipsHtml()}
+              </div>
             </div>
           ` : ''}
           ${bodyHtml}
@@ -2448,6 +2528,8 @@
       if (isPresentRecord(ses.records[studentId]) && ses.records[studentId].isPackage) {
         delete ses.records[studentId]; showToast(`已取消「${stu.name}」扣套票紀錄`, true);
       } else {
+        const pk = getStudentPackageStats(studentId);
+        if (pk.remaining <= 0) { showToast(`「${stu.name}」套票已用完（餘 ${pk.remaining} 堂），請先續購或改用正常收費`, false, true); return; }
         ses.records[studentId] = { status: 'present', hours: toPosNum(stu.defaultHours, 2), fee: 0, isTrial: false, isPackage: true, isMakeup: false };
         showToast(`已扣減「${stu.name}」套票 1 堂 ($0)`, true);
       }
@@ -2766,7 +2848,9 @@
       const addICS = Boolean(document.getElementById('modal-session-add-ics')?.checked);
       if (!dateVal) return showToast('請選擇上課日期', false, true);
 
-      const newSes = { id: 'ses_' + Date.now(), month: dateVal.slice(0, 7), date: dateVal, timeSlot: timeVal, label: labelVal, groupTag: groupVal, note: noteVal, records: {} };
+      const dupSes = state.sessions.find(s => s.date === dateVal && normalizeVenueAlias(s.label || '體育館') === labelVal && (s.timeSlot || '') === timeVal && (s.groupTag || '') === groupVal);
+      if (dupSes) return showToast('呢日同一時間、同一場地已經有一堂，唔重複建立；如要改請編輯現有嗰堂', false, true);
+      const newSes = { id: 'ses_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), month: dateVal.slice(0, 7), date: dateVal, timeSlot: timeVal, label: labelVal, groupTag: groupVal, note: noteVal, records: {} };
       saveCurrentChipsScroll();
       state.sessions.push(newSes);
       state.currentMonth = newSes.month;
@@ -2856,23 +2940,29 @@
     }
 
     // 智慧多格式文字與 .ics 解析器（支援 ISO / 斜線 / 中文 / 24h / 中英文 am pm / 跨行上下文）
+    function isValidDateParts(y, mo, d) {
+      if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) return false;
+      const dt = new Date(y, mo - 1, d);
+      return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
+    }
+
     function extractDateFromLine(line) {
       const s = String(line || '');
       let m = s.match(/(\d{4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})\s*日?/);
       if (m) {
         const [y, mo, d] = [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)];
-        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if (isValidDateParts(y, mo, d)) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       }
       m = s.match(/(?:^|[^\d])(\d{1,2})\s*[/\-]\s*(\d{1,2})\s*[/\-]\s*(\d{4})(?!\d)/);
       if (m) {
         const [d, mo, y] = [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)];
-        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if (isValidDateParts(y, mo, d)) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       }
       m = s.match(/(?:^|[^\d])(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
       if (m) {
         const y = parseInt(state.currentMonth.slice(0, 4), 10) || new Date().getFullYear();
         const [mo, d] = [parseInt(m[1], 10), parseInt(m[2], 10)];
-        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if (isValidDateParts(y, mo, d)) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       }
       m = s.match(/(?:^|[^\d])(\d{1,2})\s*\/\s*(\d{1,2})(?!\s*[\/\d:])/);
       if (m) {
@@ -2880,7 +2970,7 @@
         const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
         let d = a, mo = b;
         if (b > 12 && a <= 12) { mo = a; d = b; }
-        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if (isValidDateParts(y, mo, d)) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       }
       return '';
     }
@@ -2888,7 +2978,7 @@
     function extractTimeSlotFromLine(line) {
       const s = String(line || '');
       let m = s.match(/(\d{1,2}:\d{2})\s*(?:-|–|—|~|至|到|to)\s*(\d{1,2}:\d{2})/i);
-      if (m) {
+      if (m && timeStrToMinutes(m[1]) !== null && timeStrToMinutes(m[2]) !== null && timeStrToMinutes(m[2]) > timeStrToMinutes(m[1])) {
         const fmt = t => t.split(':').map(x => String(parseInt(x, 10)).padStart(2, '0')).join(':');
         return `${fmt(m[1])}-${fmt(m[2])}`;
       }
@@ -3009,6 +3099,7 @@
       const m = String(val || '').trim().match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?/);
       if (!m) return null;
       const [y, mo, d] = [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)];
+      if (!isValidDateParts(y, mo, d)) return null;
       if (m[4] === undefined) return { date: `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`, time: '' };
       const [hh, mm] = [parseInt(m[4], 10), parseInt(m[5], 10)];
       if (m[7] === 'Z') {
@@ -3406,7 +3497,7 @@
       const map = {};
       activeStudents.forEach(stu => {
         const g = (stu.siblingGroup || '').trim();
-        const isMerged = state.settings.mergeSiblings && g !== '';
+        const isMerged = isMergedSiblingGroup(g);
         const key = isMerged ? `group_${g}` : `stu_${stu.id}`;
         if (!map[key]) {
           map[key] = {
@@ -3434,7 +3525,7 @@
     function getEffectiveParentChosenIds(card, weekSessions, selectedPool) {
       const validIds = new Set(weekSessions.map(s => s.id));
       const override = uiState.weeklyParentOverrides[card.key];
-      if (Array.isArray(override)) return override.filter(id => validIds.has(id));
+      if (Array.isArray(override)) { const poolIds = new Set((selectedPool || []).map(s => s.id)); return override.filter(id => validIds.has(id) && poolIds.has(id)); }
       return getDefaultSessionIdsForParentCard(card, selectedPool);
     }
 
@@ -3548,7 +3639,7 @@
       const selectedPool = getWeeklySelectedSessions(weekSessions);
       const chosenIds = getEffectiveParentChosenIds(card, weekSessions, selectedPool);
       const chosenSessions = weekSessions.filter(s => chosenIds.includes(s.id));
-      const msg = buildWeeklyNoticeText(chosenSessions, uiState.currentWeekMonday, `${card.displayName} 本週練習`);
+      const msg = buildWeeklyNoticeText(chosenSessions, uiState.currentWeekMonday, '本週練習');
       dispatchWhatsAppWithPhonePicker(
         card.members,
         msg,
@@ -3567,7 +3658,7 @@
       const selectedPool = getWeeklySelectedSessions(weekSessions);
       const chosenIds = getEffectiveParentChosenIds(card, weekSessions, selectedPool);
       const chosenSessions = weekSessions.filter(s => chosenIds.includes(s.id));
-      copyTextSafe(buildWeeklyNoticeText(chosenSessions, uiState.currentWeekMonday, `${card.displayName} 本週練習`), `已複製「${card.displayName}」本週通知`);
+      copyTextSafe(buildWeeklyNoticeText(chosenSessions, uiState.currentWeekMonday, '本週練習'), `已複製「${card.displayName}」本週通知`);
     }
 
     function jumpToSessionRollcall(sessionId) {
@@ -3815,7 +3906,7 @@
             if (!studentRecords[stuId]) studentRecords[stuId] = [];
             studentRecords[stuId].push({
               date: ses.date, timeSlot: ses.timeSlot || '', shortDate: formatShortDate(ses.date),
-              label: ses.label || '體育館', opt, isPackage: Boolean(rec.isPackage), isMakeup: Boolean(rec.isMakeup), isTrial: Boolean(rec.isTrial)
+              label: ses.label || '體育館', opt, isPackage: Boolean(rec.isPackage), isMakeup: Boolean(rec.isMakeup), isTrial: Boolean(rec.isTrial), classCount: Number(rec.classCount) || 1, packageCount: Number(rec.packageCount) || 1, makeupCount: Number(rec.makeupCount) || 1
             });
           }
         });
@@ -3828,7 +3919,7 @@
         if (stu.archived && records.length === 0 && leaves.length === 0) return;
 
         const groupName = (stu.siblingGroup || '').trim();
-        const isMerged = state.settings.mergeSiblings && groupName !== '';
+        const isMerged = isMergedSiblingGroup(groupName);
         const billKey = isMerged ? `group_${groupName}` : `stu_${stu.id}`;
         if (!billsMap[billKey]) {
           billsMap[billKey] = {
@@ -3839,12 +3930,12 @@
           };
         }
         const bill = billsMap[billKey];
-        if (!bill.members.includes(stu.name)) { bill.members.push(stu.name); bill.memberObjects.push(stu); }
+        if (!bill.memberObjects.some(m => m.id === stu.id)) { bill.members.push(stu.name); bill.memberObjects.push(stu); }
 
         records.forEach(rec => {
-          bill.totalClasses += 1; bill.totalHours += rec.opt.hours; bill.totalFee += rec.opt.fee;
-          if (rec.isPackage) bill.packageClasses += 1;
-          if (rec.isMakeup) bill.makeupClasses += 1;
+          bill.totalClasses += (Number(rec.classCount) || 1); bill.totalHours += rec.opt.hours; bill.totalFee = Math.round((bill.totalFee + rec.opt.fee) * 100) / 100;
+          if (rec.isPackage) bill.packageClasses += (Number(rec.packageCount) || 1);
+          if (rec.isMakeup) bill.makeupClasses += (Number(rec.makeupCount) || 1);
           bill.details.push({ studentName: stu.name, ...rec });
         });
         leaves.forEach(lv => { bill.leaveCount += 1; bill.leaveDetails.push({ studentName: stu.name, ...lv }); });
@@ -3861,13 +3952,8 @@
     }
 
     function applyWATemplateVariables(templateStr, vars) {
-      return String(templateStr || DEFAULT_WA_TEMPLATE)
-        .replace(/\{機構\}/g, vars.org)
-        .replace(/\{月份\}/g, vars.month)
-        .replace(/\{分區\}/g, vars.region)
-        .replace(/\{總額\}/g, vars.total)
-        .replace(/\{學生\}/g, vars.student)
-        .replace(/\{堂數\}/g, vars.classes);
+      const map = { '機構': vars.org, '月份': vars.month, '分區': vars.region, '總額': vars.total, '學生': vars.student, '堂數': vars.classes };
+      return String(templateStr || DEFAULT_WA_TEMPLATE).replace(/\{(機構|月份|分區|總額|學生|堂數)\}/g, (m, k) => String(map[k] ?? m));
     }
 
     function buildWhatsAppMessage(bill) {
@@ -4092,7 +4178,31 @@
     }
 
     function setBillingFilter(f) { uiState.billingFilter = f; renderApp(); }
-    function toggleMergeSiblings(val) { state.settings.mergeSiblings = val; persistState(); renderApp(); }
+    function toggleMergeSiblings(val) {
+      // 收款狀態 key 跟住合併模式遷移，避免已收款變返未收
+      const groups = {};
+      state.students.forEach(stu => {
+        const g = String(stu.siblingGroup || '').trim();
+        if (g) { if (!groups[g]) groups[g] = []; groups[g].push(stu); }
+      });
+      Object.entries(groups).filter(([, members]) => members.length >= 2).forEach(([g, members]) => {
+        const months = new Set(Object.keys(state.paidStatus || {}).map(k => k.slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)));
+        months.forEach(month => {
+          const groupKey = `${month}_group_${g}`;
+          if (val) {
+            const paidMember = members.find(m => isBillPaidStatus(`${month}_stu_${m.id}`));
+            if (paidMember && !isBillPaidStatus(groupKey)) {
+              state.paidStatus[groupKey] = { paid: true, paidAt: getBillPaidDate(`${month}_stu_${paidMember.id}`) };
+            }
+            members.forEach(m => delete state.paidStatus[`${month}_stu_${m.id}`]);
+          } else if (isBillPaidStatus(groupKey)) {
+            members.forEach(m => { state.paidStatus[`${month}_stu_${m.id}`] = { paid: true, paidAt: getBillPaidDate(groupKey) }; });
+            delete state.paidStatus[groupKey];
+          }
+        });
+      });
+      state.settings.mergeSiblings = val; persistState(); renderApp();
+    }
     function toggleHideZeroBills(val) { state.hideZeroBills = val; persistState(); renderApp(); }
     function setMsgFormat(fmt) { state.messageFormat = fmt; persistState(); renderApp(); }
     function toggleBillPaidByIdx(idx) {
@@ -4387,7 +4497,7 @@
         });
         if (stu.archived && count === 0 && leaveCount === 0) return;
         const groupName = (stu.siblingGroup || '').trim();
-        const isMerged = state.settings.mergeSiblings && groupName !== '';
+        const isMerged = isMergedSiblingGroup(groupName);
         const paidKey = `${state.currentMonth}_${isMerged ? 'group_' + groupName : 'stu_' + stu.id}`;
         rows.push([
           stu.name, stu.archived ? '已封存' : '現役', formatRegularDaysLabel(stu.regularDays), getStudentGroups(stu).join('/'),
@@ -4912,6 +5022,7 @@
     }
     function wipeAllData() {
       safeRemoveStorage(STORAGE_KEY);
+      storageCorrupt = false;
       undoAction = null; state = createEmptyShellState();
       uiState.searchQuery = ''; uiState.rollcallGroupFilter = ''; uiState.filterMode = 'all'; uiState.billingFilter = 'all'; uiState.chipsScrollLeftByMonth = {};
       resetWeeklySelectionState();
@@ -5048,7 +5159,7 @@
     function saveAddedStudent() {
       const form = collectStudentFormData();
       if (!form.name) return showToast('請輸入學生姓名', false, true);
-      const newStu = { id: 's_' + Date.now(), ...form, siblingGroup: '', archived: false, archivedAt: null };
+      const newStu = { id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...form, siblingGroup: '', archived: false, archivedAt: null };
       state.students.push(newStu);
       persistState(); closeModal(); renderApp(); showToast(`已新增學生：${form.name}`);
     }
