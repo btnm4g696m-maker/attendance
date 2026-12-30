@@ -657,15 +657,17 @@
           const rA = parseTimeRangeMinutes(a.timeSlot);
           const rB = parseTimeRangeMinutes(b.timeSlot);
           const sameVenue = normalizeVenueAlias(a.label) === normalizeVenueAlias(b.label);
+          const sameGroup = String(a.groupTag || '').trim() === String(b.groupTag || '').trim();
+          const canMergeSame = sameVenue && sameGroup;
           if (rA && rB) {
             if (rA.start < rB.end && rB.start < rA.end) {
               conflictIds.add(a.id); conflictIds.add(b.id);
               conflictDateSet.add(a.date);
-              if (sameVenue) { mergeableIds.add(a.id); mergeableIds.add(b.id); }
-            } else if (sameVenue && (rA.end === rB.start || rB.end === rA.start)) {
+              if (canMergeSame) { mergeableIds.add(a.id); mergeableIds.add(b.id); }
+            } else if (canMergeSame && (rA.end === rB.start || rB.end === rA.start)) {
               mergeableIds.add(a.id); mergeableIds.add(b.id);
             }
-          } else if (!rA && !rB && sameVenue && (a.timeSlot || '') === (b.timeSlot || '')) {
+          } else if (!rA && !rB && canMergeSame && (a.timeSlot || '') === (b.timeSlot || '')) {
             mergeableIds.add(a.id); mergeableIds.add(b.id);
           }
         }
@@ -997,6 +999,159 @@
       }
     }
 
+    function getAllKnownPaidMonths() {
+      const months = new Set();
+      Object.keys(state.paidStatus || {}).forEach(k => {
+        const m = k.slice(0, 7);
+        if (/^\d{4}-\d{2}$/.test(m)) months.add(m);
+      });
+      return Array.from(months).sort();
+    }
+
+    function getStudentMonthFee(stuId, month) {
+      let fee = 0;
+      state.sessions.forEach(ses => {
+        const sesMonth = ses.month || (ses.date ? ses.date.slice(0, 7) : '');
+        if (sesMonth !== month) return;
+        const rec = ses.records && ses.records[stuId];
+        if (rec && isPresentRecord(rec)) {
+          fee = Math.round((fee + toNonNegNum(rec.fee, 0)) * 100) / 100;
+        }
+      });
+      return fee;
+    }
+
+    // 拍下帳單 key 歸屬（只計 mergeSiblings 開啟時 >= 2 人嘅群組）
+    function snapshotBillingOwnership() {
+      const groupMembers = {};
+      state.students.forEach(s => {
+        const g = String(s.siblingGroup || '').trim();
+        if (!g) return;
+        if (!groupMembers[g]) groupMembers[g] = [];
+        groupMembers[g].push(s.id);
+      });
+      const stuToKey = {};
+      const keyToMembers = {};
+      state.students.forEach(s => {
+        const g = String(s.siblingGroup || '').trim();
+        const merged = Boolean(state.settings && state.settings.mergeSiblings && g && groupMembers[g].length >= 2);
+        const billKey = merged ? `group_${g}` : `stu_${s.id}`;
+        stuToKey[s.id] = billKey;
+        if (!keyToMembers[billKey]) keyToMembers[billKey] = [];
+        keyToMembers[billKey].push(s.id);
+      });
+      return { stuToKey, keyToMembers };
+    }
+
+    // 拆分時派去應收成員；合併時只有全部應收成員已收款先標整組已收，否則保留個別 stu_ 已收並回傳提醒
+    function migratePaidStatusByOwnership(beforeSnap, afterSnap) {
+      const months = getAllKnownPaidMonths();
+      if (months.length === 0) return { partialNotices: [] };
+
+      const prevPaid = deepClone(state.paidStatus || {});
+      const nextPaid = {};
+      const partialNotices = [];
+      const allNewKeys = Object.keys(afterSnap.keyToMembers);
+      const newGroupKeysSet = new Set(allNewKeys.filter(k => k.startsWith('group_')));
+      const knownStuIds = new Set([
+        ...Object.keys(beforeSnap.stuToKey),
+        ...Object.keys(afterSnap.stuToKey)
+      ]);
+      const affectedOldKeys = new Set(Object.values(beforeSnap.stuToKey));
+
+      months.forEach(month => {
+        // 保留唔涉入今次變動學生／群組嘅歷史 key
+        Object.entries(prevPaid).forEach(([fullKey, val]) => {
+          if (fullKey.slice(0, 7) !== month) return;
+          const bKey = fullKey.slice(8);
+          if (affectedOldKeys.has(bKey)) return;
+          if (bKey.startsWith('stu_') && knownStuIds.has(bKey.slice(4))) return;
+          if (bKey.startsWith('group_') && newGroupKeysSet.has(bKey)) return;
+          nextPaid[fullKey] = deepClone(val);
+        });
+
+        const getMemberPaidInfo = (stuId) => {
+          const oldKey = beforeSnap.stuToKey[stuId];
+          if (oldKey) {
+            const val = prevPaid[`${month}_${oldKey}`];
+            if (val === true) return { paid: true, paidAt: '' };
+            if (val && typeof val === 'object' && val.paid) return { paid: true, paidAt: String(val.paidAt || '') };
+          }
+          // 兼讀保留先前「部分已收」留低嘅個別 stu_ 紀錄，避免來回切換合併開關時遺失
+          const stuVal = prevPaid[`${month}_stu_${stuId}`];
+          if (stuVal === true) return { paid: true, paidAt: '' };
+          if (stuVal && typeof stuVal === 'object' && stuVal.paid) return { paid: true, paidAt: String(stuVal.paidAt || '') };
+          return null;
+        };
+
+        allNewKeys.forEach(newBillKey => {
+          const newMembers = afterSnap.keyToMembers[newBillKey] || [];
+          if (newMembers.length === 0) return;
+
+          if (newBillKey.startsWith('stu_')) {
+            const stuId = newMembers[0];
+            const oldKey = beforeSnap.stuToKey[stuId];
+            const info = getMemberPaidInfo(stuId);
+            if (!info) return;
+            if (oldKey && oldKey.startsWith('group_')) {
+              const oldGroupMembers = beforeSnap.keyToMembers[oldKey] || [];
+              const anyOwingInGroup = oldGroupMembers.some(id => getStudentMonthFee(id, month) > 0);
+              if (!anyOwingInGroup || getStudentMonthFee(stuId, month) > 0) {
+                nextPaid[`${month}_${newBillKey}`] = info;
+              }
+            } else {
+              nextPaid[`${month}_${newBillKey}`] = info;
+            }
+            return;
+          }
+
+          // 新 key 屬合併群組 group_...
+          const memberOldKeys = Array.from(new Set(newMembers.map(id => beforeSnap.stuToKey[id]).filter(Boolean)));
+          const existingGroupVal = prevPaid[`${month}_${newBillKey}`];
+          const existingGroupPaid = existingGroupVal === true
+            ? { paid: true, paidAt: '' }
+            : (existingGroupVal && existingGroupVal.paid ? { paid: true, paidAt: String(existingGroupVal.paidAt || '') } : null);
+
+          if (existingGroupPaid && memberOldKeys.length === 1 && memberOldKeys[0] === newBillKey) {
+            nextPaid[`${month}_${newBillKey}`] = existingGroupPaid;
+            return;
+          }
+
+          const owingMembers = newMembers.filter(id => getStudentMonthFee(id, month) > 0);
+          const paidMembers = newMembers.filter(id => Boolean(getMemberPaidInfo(id)));
+          if (paidMembers.length === 0) return;
+
+          const allOwingPaid = owingMembers.length > 0
+            ? owingMembers.every(id => Boolean(getMemberPaidInfo(id)))
+            : (paidMembers.length === newMembers.length);
+
+          if (allOwingPaid) {
+            const targetList = owingMembers.length > 0 ? owingMembers : paidMembers;
+            const latestDate = targetList
+              .map(id => (getMemberPaidInfo(id) || {}).paidAt || '')
+              .filter(Boolean)
+              .sort()
+              .pop() || '';
+            nextPaid[`${month}_${newBillKey}`] = { paid: true, paidAt: latestDate };
+          } else {
+            paidMembers.forEach(id => {
+              const info = getMemberPaidInfo(id);
+              if (info) nextPaid[`${month}_stu_${id}`] = info;
+            });
+            const paidNames = paidMembers.map(id => (state.students.find(s => s.id === id) || {}).name || '').filter(Boolean);
+            const unpaidNames = (owingMembers.length > 0 ? owingMembers : newMembers)
+              .filter(id => !getMemberPaidInfo(id))
+              .map(id => (state.students.find(s => s.id === id) || {}).name || '')
+              .filter(Boolean);
+            partialNotices.push(`${month}（${paidNames.join('、')}已收，${unpaidNames.join('、')}待收）`);
+          }
+        });
+      });
+
+      state.paidStatus = nextPaid;
+      return { partialNotices };
+    }
+
     function getStudentGroups(stu) {
       if (!stu) return [];
       if (Array.isArray(stu.groups)) return stu.groups.map(g => String(g || '').trim()).filter(Boolean);
@@ -1217,44 +1372,73 @@
       return clean;
     }
 
-    // 匯入／舊資料 id 安全化：唔合規或重複 id 重新產生，並同步 remap records 同 paidStatus
+    // 匯入／舊資料 id 安全化：唔合規 id 重新產生並同步 remap；重複 id 保留第一個合法紀錄，只為重複項派發新 id
     function sanitizeStateIds() {
       const validId = id => /^[A-Za-z0-9_-]+$/.test(String(id || ''));
-      const seenStu = new Set(); const stuRemap = {};
+      const seenStu = new Set();
+      const stuRemap = {};
+      const genUniqueId = (prefix, idx, usedSet) => {
+        let nid = '';
+        do {
+          nid = `${prefix}_${Date.now().toString(36)}_${idx}_${Math.random().toString(36).slice(2, 6)}`;
+        } while (usedSet.has(nid));
+        return nid;
+      };
+
       state.students.forEach((stu, i) => {
-        const oldId = String(stu.id || '');
-        if (!validId(oldId) || seenStu.has(oldId)) {
-          const nid = `s_imp_${Date.now().toString(36)}_${i}_${Math.random().toString(36).slice(2, 6)}`;
-          if (oldId && !(oldId in stuRemap)) stuRemap[oldId] = nid;
+        const oldId = String(stu.id ?? '');
+        const isInvalid = !validId(oldId);
+        const isDup = !isInvalid && seenStu.has(oldId);
+        if (isInvalid || isDup) {
+          const nid = genUniqueId('s_imp', i, seenStu);
+          // 僅當舊 id 唔合規且首次出現時先 remap；重複合法 id 保留第一個學生嘅原有紀錄
+          if (oldId && isInvalid && !Object.prototype.hasOwnProperty.call(stuRemap, oldId)) {
+            stuRemap[oldId] = nid;
+          }
           stu.id = nid;
         }
         seenStu.add(stu.id);
       });
-      const seenSes = new Set(); const sesRemap = {};
+
+      const seenSes = new Set();
+      const sesRemap = {};
       state.sessions.forEach((ses, i) => {
-        const oldId = String(ses.id || '');
-        if (!validId(oldId) || seenSes.has(oldId)) {
-          const nid = `ses_imp_${Date.now().toString(36)}_${i}_${Math.random().toString(36).slice(2, 6)}`;
-          if (oldId && !(oldId in sesRemap)) sesRemap[oldId] = nid;
+        const oldId = String(ses.id ?? '');
+        const isInvalid = !validId(oldId);
+        const isDup = !isInvalid && seenSes.has(oldId);
+        if (isInvalid || isDup) {
+          const nid = genUniqueId('ses_imp', i, seenSes);
+          if (oldId && isInvalid && !Object.prototype.hasOwnProperty.call(sesRemap, oldId)) {
+            sesRemap[oldId] = nid;
+          }
           ses.id = nid;
         }
         seenSes.add(ses.id);
         if (ses.records && typeof ses.records === 'object') {
           const next = {};
-          Object.entries(ses.records).forEach(([k, v]) => { next[stuRemap[k] || k] = v; });
+          Object.entries(ses.records).forEach(([k, v]) => {
+            const targetKey = Object.prototype.hasOwnProperty.call(stuRemap, k) ? stuRemap[k] : k;
+            next[targetKey] = v;
+          });
           ses.records = next;
         }
       });
-      if (state.selectedSessionId && sesRemap[state.selectedSessionId]) state.selectedSessionId = sesRemap[state.selectedSessionId];
+
+      if (state.selectedSessionId && Object.prototype.hasOwnProperty.call(sesRemap, state.selectedSessionId)) {
+        state.selectedSessionId = sesRemap[state.selectedSessionId];
+      }
+
       if (state.paidStatus && typeof state.paidStatus === 'object') {
-        Object.keys(state.paidStatus).forEach(k => {
-          Object.entries(stuRemap).forEach(([oldId, nid]) => {
-            if (k.endsWith(`_stu_${oldId}`)) {
-              state.paidStatus[k.slice(0, k.length - oldId.length) + nid] = state.paidStatus[k];
-              delete state.paidStatus[k];
-            }
-          });
+        const nextPaid = {};
+        Object.entries(state.paidStatus).forEach(([k, v]) => {
+          const m = k.match(/^(\d{4}-\d{2}_stu_)(.+)$/);
+          if (m && Object.prototype.hasOwnProperty.call(stuRemap, m[2])) {
+            nextPaid[m[1] + stuRemap[m[2]]] = v;
+          } else {
+            nextPaid[k] = v;
+          }
         });
+        state.paidStatus = nextPaid;
       }
     }
 
@@ -1505,36 +1689,47 @@
 
     function tryMergeSessionIntoList(list, incomingSes) {
       const normVenue = normalizeVenueAlias(incomingSes.label || '體育館');
+      const normGroupB = String(incomingSes.groupTag || '').trim();
       const rB = parseTimeRangeMinutes(incomingSes.timeSlot);
 
       for (let i = 0; i < list.length; i++) {
         const ses = list[i];
         if (ses.date !== incomingSes.date) continue;
         if (normalizeVenueAlias(ses.label || '體育館') !== normVenue) continue;
+        if (String(ses.groupTag || '').trim() !== normGroupB) continue;
 
         const rA = parseTimeRangeMinutes(ses.timeSlot);
         if (rA && rB) {
+          // 正向包含：新堂完全包喺舊堂入面（唔重複計費）
           if (rB.start >= rA.start && rB.end <= rA.end) {
             ses.note = mergeNotes(ses.note, incomingSes.note);
-            ses.records = mergeRecords(ses.records, incomingSes.records);
+            ses.records = mergeRecords(ses.records, incomingSes.records, false);
             return { action: 'skipped', session: ses };
           }
+          // 反向包含：舊堂完全包喺新堂入面（擴展時段，唔重複計費）
+          if (rA.start >= rB.start && rA.end <= rB.end) {
+            ses.timeSlot = `${minutesToTimeStr(rB.start)}-${minutesToTimeStr(rB.end)}`;
+            ses.note = mergeNotes(ses.note, incomingSes.note);
+            ses.records = mergeRecords(ses.records, incomingSes.records, false);
+            return { action: 'merged', session: ses };
+          }
+          // 相連或部分重疊：擴展時段並合併堂數與學費
           if (rB.start <= rA.end && rB.end >= rA.start) {
             ses.timeSlot = `${minutesToTimeStr(Math.min(rA.start, rB.start))}-${minutesToTimeStr(Math.max(rA.end, rB.end))}`;
             ses.note = mergeNotes(ses.note, incomingSes.note);
             ses.records = mergeRecords(ses.records, incomingSes.records, true);
-            if (!ses.groupTag && incomingSes.groupTag) ses.groupTag = incomingSes.groupTag;
             return { action: 'merged', session: ses };
           }
         } else if (!rA && !rB && (ses.timeSlot || '') === (incomingSes.timeSlot || '')) {
           ses.note = mergeNotes(ses.note, incomingSes.note);
-          ses.records = mergeRecords(ses.records, incomingSes.records);
+          ses.records = mergeRecords(ses.records, incomingSes.records, false);
           return { action: 'skipped', session: ses };
         }
       }
 
-      list.push({ ...incomingSes, label: normVenue });
-      return { action: 'added', session: incomingSes };
+      const added = { ...incomingSes, label: normVenue, groupTag: normGroupB };
+      list.push(added);
+      return { action: 'added', session: added };
     }
 
     function mergeAllSessionsInPlace() {
@@ -2946,6 +3141,17 @@
       return dt.getFullYear() === y && dt.getMonth() === mo - 1 && dt.getDate() === d;
     }
 
+    function inferYearForMonth(mo) {
+      const m = String(state.currentMonth || getCurrentSystemMonth()).match(/^(\d{4})-(\d{2})$/);
+      const now = new Date();
+      const refYear = m ? parseInt(m[1], 10) : now.getFullYear();
+      const refMonth = m ? parseInt(m[2], 10) : (now.getMonth() + 1);
+      // 11–12 月睇 1–2 月自動 +1 年；1–2 月睇 11–12 月自動 -1 年
+      if (refMonth >= 11 && mo <= 2) return refYear + 1;
+      if (refMonth <= 2 && mo >= 11) return refYear - 1;
+      return refYear;
+    }
+
     function extractDateFromLine(line) {
       const s = String(line || '');
       let m = s.match(/(\d{4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})\s*日?/);
@@ -2960,16 +3166,16 @@
       }
       m = s.match(/(?:^|[^\d])(\d{1,2})\s*月\s*(\d{1,2})\s*日?/);
       if (m) {
-        const y = parseInt(state.currentMonth.slice(0, 4), 10) || new Date().getFullYear();
         const [mo, d] = [parseInt(m[1], 10), parseInt(m[2], 10)];
+        const y = inferYearForMonth(mo);
         if (isValidDateParts(y, mo, d)) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       }
       m = s.match(/(?:^|[^\d])(\d{1,2})\s*\/\s*(\d{1,2})(?!\s*[\/\d:])/);
       if (m) {
-        const y = parseInt(state.currentMonth.slice(0, 4), 10) || new Date().getFullYear();
         const a = parseInt(m[1], 10), b = parseInt(m[2], 10);
         let d = a, mo = b;
         if (b > 12 && a <= 12) { mo = a; d = b; }
+        const y = inferYearForMonth(mo);
         if (isValidDateParts(y, mo, d)) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       }
       return '';
@@ -2977,48 +3183,87 @@
 
     function extractTimeSlotFromLine(line) {
       const s = String(line || '');
-      let m = s.match(/(\d{1,2}:\d{2})\s*(?:-|–|—|~|至|到|to)\s*(\d{1,2}:\d{2})/i);
-      if (m && timeStrToMinutes(m[1]) !== null && timeStrToMinutes(m[2]) !== null && timeStrToMinutes(m[2]) > timeStrToMinutes(m[1])) {
-        const fmt = t => t.split(':').map(x => String(parseInt(x, 10)).padStart(2, '0')).join(':');
-        return `${fmt(m[1])}-${fmt(m[2])}`;
+      const hasValidRange = (sStr, eStr) => {
+        const sMin = timeStrToMinutes(sStr);
+        const eMin = timeStrToMinutes(eStr);
+        return sMin !== null && eMin !== null && eMin > sMin;
+      };
+
+      // 1. 純 24h 格式（若前面有「晚上／下午」或後面跟 am/pm，交由下面處理）
+      const re24 = /(\d{1,2}:\d{2})\s*(?:-|–|—|~|至|到|to)\s*(\d{1,2}:\d{2})/gi;
+      for (const m of s.matchAll(re24)) {
+        const before = s.slice(0, m.index);
+        const after = s.slice(m.index + m[0].length);
+        if (/(?:上午|早上|中午|下午|晚上|傍晚|凌晨)\s*$/.test(before)) continue;
+        if (/^\s*(?:am|pm)\b/i.test(after)) continue;
+        if (hasValidRange(m[1], m[2])) {
+          const fmt = t => t.split(':').map(x => String(parseInt(x, 10)).padStart(2, '0')).join(':');
+          return `${fmt(m[1])}-${fmt(m[2])}`;
+        }
       }
-      // 英文 am/pm，修正如「11-1pm」「10-12pm」「9-1pm」跨午間誤判為 23:00-13:00
-      m = s.match(/(?:^|[^\d])(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|–|—|~|至|到|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
-      if (m) {
+
+      // 2. 英文 am/pm（支援「11-1pm」「10-12pm」「9-1pm」跨午間）
+      const reAmPm = /(?:^|[^\d])(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|–|—|~|至|到|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/gi;
+      for (const m of s.matchAll(reAmPm)) {
         const to24 = (hStr, minStr, ap) => {
           let h = parseInt(hStr, 10);
           const min = minStr ? parseInt(minStr, 10) : 0;
           const p = (ap || '').toLowerCase();
+          if (h < 0 || h > 12 || min < 0 || min > 59) return null;
           if (p === 'pm' && h < 12) h += 12;
           if (p === 'am' && h === 12) h = 0;
           return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
         };
         const p2 = m[6].toLowerCase();
-        let p1 = m[3] ? m[3].toLowerCase() : p2;
+        const p1 = m[3] ? m[3].toLowerCase() : p2;
         let sStr = to24(m[1], m[2], p1);
         const eStr = to24(m[4], m[5], p2);
+        if (!sStr || !eStr) continue;
         if (!m[3] && p2 === 'pm' && timeStrToMinutes(sStr) >= timeStrToMinutes(eStr)) {
-          p1 = 'am';
-          sStr = to24(m[1], m[2], p1);
+          sStr = to24(m[1], m[2], 'am');
         }
-        if (timeStrToMinutes(eStr) > timeStrToMinutes(sStr)) return `${sStr}-${eStr}`;
+        if (sStr && hasValidRange(sStr, eStr)) return `${sStr}-${eStr}`;
       }
-      // 中文 上午/早上/中午/下午/晚上 6時至8時 / 晚上6:00-8:00
-      m = s.match(/(上午|早上|中午|下午|晚上)?\s*(\d{1,2})(?:\s*[:時點]\s*(\d{1,2})?\s*分?)?\s*(?:至|到|-|–|~)\s*(上午|早上|中午|下午|晚上)?\s*(\d{1,2})(?:\s*[:時點]\s*(\d{1,2})?\s*分?)?/);
-      if (m && (m[1] || m[4] || s.includes('時') || s.includes('點'))) {
-        const to24 = (period, hStr, minStr) => {
+
+      // 3. 中文時段：先剔除日期字串，再用 matchAll 逐個檢查，強制匹配段本身帶時段詞或「:／時／點」
+      const cleanedZh = s
+        .replace(/\d{4}\s*[-/年.]\s*\d{1,2}\s*[-/月.]\s*\d{1,2}\s*日?/g, ' ')
+        .replace(/\d{1,2}\s*[/\-]\s*\d{1,2}\s*[/\-]\s*\d{4}/g, ' ')
+        .replace(/\d{1,2}\s*月\s*\d{1,2}\s*日?/g, ' ')
+        .replace(/\d{1,2}\s*\/\s*\d{1,2}/g, ' ');
+      const reZh = /(上午|早上|中午|下午|晚上|傍晚|凌晨)?\s*(\d{1,2})(?:(\s*[:時點])\s*(半|\d{1,2})?\s*分?)?\s*(?:至|到|-|–|—|~)\s*(上午|早上|中午|下午|晚上|傍晚|凌晨)?\s*(\d{1,2})(?:(\s*[:時點])\s*(半|\d{1,2})?\s*分?)?(?!\d)/g;
+
+      for (const m of cleanedZh.matchAll(reZh)) {
+        const [, rawP1, h1Str, u1, min1Str, rawP2, h2Str, u2, min2Str] = m;
+        // 避免從「123:00-4:00」中間截斷，並強制匹配段本身有時段標記
+        if (!rawP1 && m.index > 0 && /\d/.test(cleanedZh[m.index - 1])) continue;
+        if (!rawP1 && !rawP2 && !u1 && !u2) continue;
+        const after = cleanedZh.slice(m.index + m[0].length);
+        if (/^\s*(?:號場|號|樓|室|歲|人|堂)/.test(after) && !rawP2 && !u2) continue;
+
+        const to24Zh = (period, hStr, minStr, isEnd) => {
           let h = parseInt(hStr, 10);
-          const min = minStr ? parseInt(minStr, 10) : 0;
-          if ((period === '下午' || period === '晚上') && h < 12) h += 12;
-          if (period === '中午' && h < 11) h += 12;
-          if ((period === '上午' || period === '早上') && h === 12) h = 0;
+          const min = minStr === '半' ? 30 : (minStr ? parseInt(minStr, 10) : 0);
+          if (Number.isNaN(h) || Number.isNaN(min) || h < 0 || h > 24 || min < 0 || min > 59) return null;
+          if ((period === '下午' || period === '晚上' || period === '傍晚') && h < 12) h += 12;
+          else if ((period === '晚上' || period === '凌晨') && isEnd && h === 12 && min === 0) h = 24;
+          else if (period === '中午' && h < 11) h += 12;
+          else if ((period === '上午' || period === '早上' || period === '凌晨') && !isEnd && h === 12) h = 0;
+          if (h === 24 && min > 0) return null;
           return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
         };
-        const p1 = m[1] || m[4] || '';
-        const p2 = m[4] || m[1] || '';
-        const sStr = to24(p1, m[2], m[3]);
-        const eStr = to24(p2, m[5], m[6]);
-        if (timeStrToMinutes(eStr) > timeStrToMinutes(sStr)) return `${sStr}-${eStr}`;
+
+        const p2 = rawP2 || rawP1 || '';
+        const p1 = rawP1 || (rawP2 === '中午' ? '' : rawP2) || '';
+        let sStr = to24Zh(p1, h1Str, min1Str, false);
+        const eStr = to24Zh(p2, h2Str, min2Str, true);
+        if (!sStr || !eStr) continue;
+
+        // 處理「11時至下午1時」「11時至晚上12時」等無前綴跨午間寫法
+        if (!rawP1 && (p2 === '下午' || p2 === '晚上' || p2 === '傍晚') && timeStrToMinutes(sStr) >= timeStrToMinutes(eStr)) {
+          sStr = to24Zh('', h1Str, min1Str, false);
+        }
+        if (sStr && hasValidRange(sStr, eStr)) return `${sStr}-${eStr}`;
       }
       return '';
     }
@@ -3298,8 +3543,16 @@
       const weekSessions = getSessionsForWeek(uiState.currentWeekMonday);
       if (uiState.weeklySelectedIds === null) uiState.weeklySelectedIds = weekSessions.map(s => s.id);
       const pos = uiState.weeklySelectedIds.indexOf(sessionId);
-      if (pos >= 0) uiState.weeklySelectedIds.splice(pos, 1);
-      else uiState.weeklySelectedIds.push(sessionId);
+      if (pos >= 0) {
+        uiState.weeklySelectedIds.splice(pos, 1);
+        Object.keys(uiState.weeklyParentOverrides || {}).forEach(k => {
+          if (Array.isArray(uiState.weeklyParentOverrides[k])) {
+            uiState.weeklyParentOverrides[k] = uiState.weeklyParentOverrides[k].filter(id => id !== sessionId);
+          }
+        });
+      } else {
+        uiState.weeklySelectedIds.push(sessionId);
+      }
       renderApp();
     }
 
@@ -3368,7 +3621,10 @@
       const label = document.getElementById('st-add-label').value.trim() || `週${DAY_NAMES_ZH[dayOfWeek]} ${venue} ${formatCompactTimeSlot(timeSlot)}`;
       if (!Array.isArray(state.settings.studioPresets)) state.settings.studioPresets = deepClone(DEFAULT_STUDIO_PRESETS);
       state.settings.studioPresets.push({ id: `st_${Date.now()}`, label, dayOfWeek, venue, timeSlot });
-      persistState(); openManageStudioPresetsModal(); showToast(`已新增「${label}」`);
+      persistState();
+      openManageStudioPresetsModal();
+      renderApp();
+      showToast(`已新增「${label}」`);
     }
 
     function deleteStudioPreset(idx) {
@@ -3525,7 +3781,9 @@
     function getEffectiveParentChosenIds(card, weekSessions, selectedPool) {
       const validIds = new Set(weekSessions.map(s => s.id));
       const override = uiState.weeklyParentOverrides[card.key];
-      if (Array.isArray(override)) { const poolIds = new Set((selectedPool || []).map(s => s.id)); return override.filter(id => validIds.has(id) && poolIds.has(id)); }
+      if (Array.isArray(override)) {
+        return override.filter(id => validIds.has(id));
+      }
       return getDefaultSessionIdsForParentCard(card, selectedPool);
     }
 
@@ -4007,19 +4265,26 @@
 
       const thDates = monthSessions.map(s => `<th class="px-2 py-2 text-center border-b border-slate-200 min-w-[50px]"><div class="text-[10px] font-black text-slate-800">${formatShortDate(s.date)}</div><div class="text-[9px] text-slate-400">(${getWeekdayLabel(s.date)})</div></th>`).join('');
       const rows = activeOrWithRec.map(stu => {
-        let pres = 0, feeSum = 0;
+        let pres = 0, attendedSlots = 0, feeSum = 0;
         const tds = monthSessions.map(ses => {
           const rec = ses.records && ses.records[stu.id];
           if (!rec) return '<td class="px-1 py-2 text-center border-b border-slate-100 text-slate-300 text-[11px]">-</td>';
           if (isLeaveRecord(rec)) return '<td class="px-1 py-2 text-center border-b border-slate-100"><span class="inline-block w-5 h-5 leading-5 rounded-md bg-rose-100 text-rose-700 text-[10px] font-black">假</span></td>';
-          pres++; feeSum += toNonNegNum(rec.fee, 0);
-          if (rec.isPackage) return '<td class="px-1 py-2 text-center border-b border-slate-100"><span class="inline-block w-5 h-5 leading-5 rounded-md bg-teal-100 text-teal-700 text-[10px] font-black">套</span></td>';
-          if (rec.isMakeup) return '<td class="px-1 py-2 text-center border-b border-slate-100"><span class="inline-block w-5 h-5 leading-5 rounded-md bg-violet-100 text-violet-700 text-[10px] font-black">補</span></td>';
-          if (rec.isTrial) return '<td class="px-1 py-2 text-center border-b border-slate-100"><span class="inline-block w-5 h-5 leading-5 rounded-md bg-purple-100 text-purple-700 text-[10px] font-black">試</span></td>';
-          return '<td class="px-1 py-2 text-center border-b border-slate-100"><span class="inline-block w-5 h-5 leading-5 rounded-md bg-emerald-100 text-emerald-700 text-[11px] font-black">✓</span></td>';
+          const cls = Number(rec.classCount) || 1;
+          pres += cls;
+          attendedSlots += 1;
+          feeSum = Math.round((feeSum + toNonNegNum(rec.fee, 0)) * 100) / 100;
+          const suffix = cls > 1 ? cls : '';
+          if (rec.isPackage) return `<td class="px-1 py-2 text-center border-b border-slate-100"><span class="inline-block min-w-[20px] px-1 h-5 leading-5 rounded-md bg-teal-100 text-teal-700 text-[10px] font-black">套${suffix}</span></td>`;
+          if (rec.isMakeup) return `<td class="px-1 py-2 text-center border-b border-slate-100"><span class="inline-block min-w-[20px] px-1 h-5 leading-5 rounded-md bg-violet-100 text-violet-700 text-[10px] font-black">補${suffix}</span></td>`;
+          if (rec.isTrial) return `<td class="px-1 py-2 text-center border-b border-slate-100"><span class="inline-block min-w-[20px] px-1 h-5 leading-5 rounded-md bg-purple-100 text-purple-700 text-[10px] font-black">試${suffix}</span></td>`;
+          return `<td class="px-1 py-2 text-center border-b border-slate-100"><span class="inline-block min-w-[20px] px-1 h-5 leading-5 rounded-md bg-emerald-100 text-emerald-700 text-[11px] font-black">✓${suffix}</span></td>`;
         }).join('');
-        const pct = Math.round((pres / monthSessions.length) * 100);
-        return `<tr><td class="sticky left-0 z-10 bg-white sticky-col-shadow px-2.5 py-2 border-b border-slate-100 font-bold text-xs text-slate-900 whitespace-nowrap">${escapeHtml(stu.name)}</td>${tds}<td class="px-2 py-2 border-b border-slate-100 text-center text-[11px] font-bold whitespace-nowrap">${pres}/${monthSessions.length} <span class="text-slate-400">(${pct}%)</span></td><td class="px-2 py-2 border-b border-slate-100 text-right text-xs font-black text-emerald-700 whitespace-nowrap">$${feeSum}</td></tr>`;
+        const pct = Math.round((attendedSlots / monthSessions.length) * 100);
+        const attendText = pres > attendedSlots
+          ? `${pres}堂 <span class="text-slate-400">(${attendedSlots}/${monthSessions.length}·${pct}%)</span>`
+          : `${pres}/${monthSessions.length} <span class="text-slate-400">(${pct}%)</span>`;
+        return `<tr><td class="sticky left-0 z-10 bg-white sticky-col-shadow px-2.5 py-2 border-b border-slate-100 font-bold text-xs text-slate-900 whitespace-nowrap">${escapeHtml(stu.name)}</td>${tds}<td class="px-2 py-2 border-b border-slate-100 text-center text-[11px] font-bold whitespace-nowrap">${attendText}</td><td class="px-2 py-2 border-b border-slate-100 text-right text-xs font-black text-emerald-700 whitespace-nowrap">$${feeSum}</td></tr>`;
       }).join('');
 
       return `
@@ -4179,29 +4444,15 @@
 
     function setBillingFilter(f) { uiState.billingFilter = f; renderApp(); }
     function toggleMergeSiblings(val) {
-      // 收款狀態 key 跟住合併模式遷移，避免已收款變返未收
-      const groups = {};
-      state.students.forEach(stu => {
-        const g = String(stu.siblingGroup || '').trim();
-        if (g) { if (!groups[g]) groups[g] = []; groups[g].push(stu); }
-      });
-      Object.entries(groups).filter(([, members]) => members.length >= 2).forEach(([g, members]) => {
-        const months = new Set(Object.keys(state.paidStatus || {}).map(k => k.slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)));
-        months.forEach(month => {
-          const groupKey = `${month}_group_${g}`;
-          if (val) {
-            const paidMember = members.find(m => isBillPaidStatus(`${month}_stu_${m.id}`));
-            if (paidMember && !isBillPaidStatus(groupKey)) {
-              state.paidStatus[groupKey] = { paid: true, paidAt: getBillPaidDate(`${month}_stu_${paidMember.id}`) };
-            }
-            members.forEach(m => delete state.paidStatus[`${month}_stu_${m.id}`]);
-          } else if (isBillPaidStatus(groupKey)) {
-            members.forEach(m => { state.paidStatus[`${month}_stu_${m.id}`] = { paid: true, paidAt: getBillPaidDate(groupKey) }; });
-            delete state.paidStatus[groupKey];
-          }
-        });
-      });
-      state.settings.mergeSiblings = val; persistState(); renderApp();
+      const beforeSnap = snapshotBillingOwnership();
+      state.settings.mergeSiblings = Boolean(val);
+      const afterSnap = snapshotBillingOwnership();
+      const { partialNotices } = migratePaidStatusByOwnership(beforeSnap, afterSnap);
+      persistState();
+      renderApp();
+      if (partialNotices.length > 0) {
+        showToast(`已開啟合併，${partialNotices.length} 個月出現部分已收（未標整組已收）：${partialNotices[0]}`, false, true);
+      }
     }
     function toggleHideZeroBills(val) { state.hideZeroBills = val; persistState(); renderApp(); }
     function setMsgFormat(fmt) { state.messageFormat = fmt; persistState(); renderApp(); }
@@ -4487,10 +4738,13 @@
           const rec = ses.records && ses.records[stu.id];
           if (isLeaveRecord(rec)) { leaveCount++; return `請假${rec.needsMakeup ? '(待補)' : ''}${rec.leaveReason ? '(' + rec.leaveReason + ')' : ''}`; }
           if (rec) {
+            const cls = Number(rec.classCount) || 1;
             const fee = toNonNegNum(rec.fee, 0);
-            count++; hours += toPosNum(rec.hours, 0); total += fee;
-            if (rec.isPackage) return `套票($${fee})`;
-            if (rec.isMakeup) return `補堂($${fee})`;
+            count += cls;
+            hours = Math.round((hours + toPosNum(rec.hours, 0)) * 100) / 100;
+            total = Math.round((total + fee) * 100) / 100;
+            if (rec.isPackage) return `套票($${fee})${cls > 1 ? `×${cls}` : ''}`;
+            if (rec.isMakeup) return `補堂($${fee})${cls > 1 ? `×${cls}` : ''}`;
             return fee;
           }
           return '';
@@ -4557,7 +4811,11 @@
           const rec = ses.records && ses.records[stu.id];
           if (!rec) return;
           if (isLeaveRecord(rec)) leaves++;
-          else { present++; hours += toPosNum(rec.hours, 0); fee += toNonNegNum(rec.fee, 0); }
+          else {
+            present += (Number(rec.classCount) || 1);
+            hours = Math.round((hours + toPosNum(rec.hours, 0)) * 100) / 100;
+            fee = Math.round((fee + toNonNegNum(rec.fee, 0)) * 100) / 100;
+          }
         });
         const totalMarked = present + leaves;
         return { stu, present, leaves, totalMarked, rate: totalMarked > 0 ? Math.round((present / totalMarked) * 100) : null, fee, hours, mkBal: getStudentMakeupStats(stu.id).balance, pk: getStudentPackageStats(stu.id) };
@@ -4885,17 +5143,19 @@
       if (candidates.length < 2) return showToast('需要最少 2 位現役學生', false, true);
       let selectedIds = [];
       let relation = '姊妹';
+      let editingGroupName = '';
       if (preselectStuId) {
         const target = candidates.find(s => s.id === preselectStuId);
         if (target && target.siblingGroup) {
-          selectedIds = candidates.filter(s => s.siblingGroup === target.siblingGroup).map(s => s.id);
-          const existingRel = getSiblingRelationLabel(target.siblingGroup);
+          editingGroupName = String(target.siblingGroup).trim();
+          selectedIds = candidates.filter(s => s.siblingGroup === editingGroupName).map(s => s.id);
+          const existingRel = getSiblingRelationLabel(editingGroupName);
           if (SIBLING_RELATION_OPTIONS.includes(existingRel)) relation = existingRel;
         } else if (target) {
           selectedIds = [target.id];
         }
       }
-      window._pairModalState = { candidates, selectedIds, relation };
+      window._pairModalState = { candidates, selectedIds, relation, editingGroupName };
       openModal(`
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-base font-black text-slate-900">配對兄弟姊妹關係</h3>
@@ -4937,13 +5197,45 @@
     function savePairSiblingsModal() {
       const st = window._pairModalState;
       if (!st || st.selectedIds.length < 2) return showToast('請至少點選 2 位學生', false, true);
-      const sel = state.students.filter(s => st.selectedIds.includes(s.id));
-      const g = sel.map(s => String(s.siblingGroup || '').trim()).find(Boolean) || generateFamilyGroupId();
-      sel.forEach(s => { s.siblingGroup = g; });
+
+      const beforeSnap = snapshotBillingOwnership();
+      const selectedSet = new Set(st.selectedIds);
+      const sel = state.students.filter(s => selectedSet.has(s.id));
+
+      let targetGroup = '';
+      if (st.editingGroupName) {
+        targetGroup = st.editingGroupName;
+        const candidateIdSet = new Set((st.candidates || []).map(c => c.id));
+        // 移除喺編輯視窗被取消勾選嘅現役原成員
+        state.students.forEach(s => {
+          if (candidateIdSet.has(s.id) && s.siblingGroup === targetGroup && !selectedSet.has(s.id)) {
+            s.siblingGroup = '';
+          }
+        });
+      } else {
+        const existingGroup = sel.map(s => String(s.siblingGroup || '').trim()).find(Boolean) || '';
+        const hasUnselectedActiveInExisting = existingGroup && state.students.some(
+          s => !s.archived && s.siblingGroup === existingGroup && !selectedSet.has(s.id)
+        );
+        targetGroup = (existingGroup && !hasUnselectedActiveInExisting) ? existingGroup : generateFamilyGroupId();
+      }
+
+      sel.forEach(s => { s.siblingGroup = targetGroup; });
       if (!state.settings.siblingMeta) state.settings.siblingMeta = {};
-      state.settings.siblingMeta[g] = st.relation;
-      cleanupSingletonSiblingGroups(); persistState(); closeModal(); renderApp();
-      showToast(`已配對「${sel.map(s => s.name).join('、')}」（${st.relation}）`);
+      state.settings.siblingMeta[targetGroup] = st.relation;
+
+      cleanupSingletonSiblingGroups();
+      const afterSnap = snapshotBillingOwnership();
+      const { partialNotices } = migratePaidStatusByOwnership(beforeSnap, afterSnap);
+
+      persistState();
+      closeModal();
+      renderApp();
+      if (partialNotices.length > 0) {
+        showToast(`已配對，但 ${partialNotices.length} 個月部分已收（未標整組已收），請於月結核對`, false, true);
+      } else {
+        showToast(`已配對「${sel.map(s => s.name).join('、')}」（${st.relation}）`);
+      }
     }
     function changeFamilyRelationByIdx(fIdx, rel) {
       const fam = (window._settingsFamilyList || [])[fIdx];
@@ -4955,9 +5247,14 @@
     function unlinkFamilyGroupByIdx(fIdx) {
       const fam = (window._settingsFamilyList || [])[fIdx];
       if (!fam) return;
+      const beforeSnap = snapshotBillingOwnership();
       state.students.forEach(s => { if (s.siblingGroup === fam.groupName) s.siblingGroup = ''; });
       if (state.settings.siblingMeta) delete state.settings.siblingMeta[fam.groupName];
-      persistState(); renderApp(); showToast('已解除合併關係');
+      const afterSnap = snapshotBillingOwnership();
+      migratePaidStatusByOwnership(beforeSnap, afterSnap);
+      persistState();
+      renderApp();
+      showToast('已解除合併關係並同步收款紀錄');
     }
 
     function openTierModal(idx) {
@@ -5194,21 +5491,24 @@
       if (!stu) return;
       openModal(`<div class="text-center py-2"><h3 class="text-base font-black text-rose-600">徹底刪除「${escapeHtml(stu.name)}」？</h3><p class="text-xs text-slate-500 mt-1.5 mb-5">警告：徹底刪除會一併移除該學生所有課堂出席／請假／獨立收款紀錄，無法復原。</p><div class="grid grid-cols-2 gap-2.5"><button onclick="closeModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">取消</button><button onclick="hardDeleteStudent('${studentId}')" class="py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs">徹底刪除</button></div></div>`);
     }
-    // 修正：同步清除所有課堂殘留 records[studentId]、獨立 paidStatus 及 weeklyParentOverrides
+    // 修正：先遷移群組 paidStatus（保留剩餘成員學費狀態），再清除殘留 records 及 weeklyParentOverrides
     function hardDeleteStudent(studentId) {
+      const beforeSnap = snapshotBillingOwnership();
       state.students = state.students.filter(s => s.id !== studentId);
+      cleanupSingletonSiblingGroups();
+      const afterSnap = snapshotBillingOwnership();
+      migratePaidStatusByOwnership(beforeSnap, afterSnap);
+
       state.sessions.forEach(ses => {
         if (ses.records && Object.prototype.hasOwnProperty.call(ses.records, studentId)) {
           delete ses.records[studentId];
         }
       });
-      const stuPaidSuffix = `_stu_${studentId}`;
-      Object.keys(state.paidStatus || {}).forEach(k => {
-        if (k.endsWith(stuPaidSuffix)) delete state.paidStatus[k];
-      });
       delete uiState.weeklyParentOverrides[`stu_${studentId}`];
-      cleanupSingletonSiblingGroups();
-      persistState(); closeModal(); renderApp();
+
+      persistState();
+      closeModal();
+      renderApp();
       showToast('已徹底刪除學生及其關聯紀錄');
     }
 
