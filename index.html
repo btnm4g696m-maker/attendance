@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="JTI點名通" />
   <title>教練點名通 v3.3（離線私隱版）</title>
   <meta name="theme-color" content="#050505" />
@@ -551,6 +551,17 @@ strong,b{font-weight:bolder}
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .pb-safe { padding-bottom: env(safe-area-inset-bottom, 14px); }
     .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+    @media (display-mode: standalone) {
+      .pt-safe { padding-top: calc(env(safe-area-inset-top, 0px) * 1.6); }
+    }
+    html.ios-standalone .pt-safe { padding-top: calc(env(safe-area-inset-top, 0px) * 1.6); }
+    #app-header {
+      background-color: #0F0F0F !important;
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
+    #app-container { padding-top: calc(var(--app-header-h, 64px) + 12px) !important; }
+    #toast { top: calc(var(--app-header-h, 64px) + 8px) !important; }
     .floating-bar-pos { bottom: calc(64px + env(safe-area-inset-bottom, 0px) + 6px); }
     button:active { transform: scale(0.97); }
     @keyframes fadeIn {
@@ -679,8 +690,8 @@ strong,b{font-weight:bolder}
       <button onclick="deletePinDigit()" class="h-14 rounded-2xl bg-slate-900/60 hover:bg-slate-800 text-sm font-bold text-slate-300 border border-slate-700/60 transition">刪除</button>
     </div>
   </div>
-  <!-- 頂部固定導航列 -->
-  <header class="sticky top-0 z-30 bg-[#0F0F0F]/95 backdrop-blur-md text-white shadow-lg border-b border-zinc-800 pt-safe">
+  <!-- 頂部固定導航列（實色 fixed，避開 iOS 動態島頂部漸層濛化） -->
+  <header id="app-header" class="fixed top-0 left-0 right-0 z-30 text-white shadow-lg border-b border-zinc-800 pt-safe">
     <div class="max-w-lg mx-auto px-3 py-2.5 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
         <div class="w-9 h-9 rounded-xl bg-white jti-logo-box overflow-hidden flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0 p-0.5">
@@ -7324,7 +7335,27 @@ strong,b{font-weight:bolder}
         }).catch(() => {});
       });
     }
+    function syncFixedHeaderOffset() {
+      const hdr = document.getElementById('app-header');
+      if (!hdr) return;
+      const h = Math.ceil(hdr.getBoundingClientRect().height);
+      if (h > 0) document.documentElement.style.setProperty('--app-header-h', `${h}px`);
+    }
+    function setupFixedHeaderObserver() {
+      if (window.navigator && window.navigator.standalone === true) {
+        document.documentElement.classList.add('ios-standalone');
+      }
+      syncFixedHeaderOffset();
+      const hdr = document.getElementById('app-header');
+      if (hdr && typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => syncFixedHeaderOffset());
+        ro.observe(hdr);
+      }
+      window.addEventListener('resize', syncFixedHeaderOffset);
+      window.addEventListener('orientationchange', () => setTimeout(syncFixedHeaderOffset, 120));
+    }
     hydrateLogoImages();
+    setupFixedHeaderObserver();
     initializeApp();
     registerOfflineServiceWorker();</script>
 </body>
