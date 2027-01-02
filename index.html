@@ -1,22 +1,546 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="JTI點名通" />
-  <title>教練點名通 v3.2（私隱安全版）</title>
+  <title>教練點名通 v3.3（離線私隱版）</title>
   <meta name="theme-color" content="#050505" />
+  <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" id="dynamic-touch-icon" sizes="180x180" href="data:image/png;base64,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" />
   <link rel="icon" id="app-favicon" type="image/png" href="data:image/png;base64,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" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
   <style>
+    /* Offline compiled Tailwind v3 utility CSS (zero CDN) */
+*,::before,::after{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: }
+html{line-height:1.5;-webkit-text-size-adjust:100%;tab-size:4}
+body{margin:0;line-height:inherit}
+h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit;margin:0}
+p,figure,blockquote,dl,dd{margin:0}
+a{color:inherit;text-decoration:inherit}
+button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}
+button,select{text-transform:none}
+button,[type='button'],[type='reset'],[type='submit']{-webkit-appearance:button;background-color:transparent;background-image:none}
+button,[role='button']{cursor:pointer}
+img,svg,video,canvas{display:block;vertical-align:middle}
+img,video{max-width:100%;height:auto}
+table{text-indent:0;border-color:inherit;border-collapse:collapse}
+code,kbd,samp,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:1em}
+strong,b{font-weight:bolder}
+[hidden]{display:none}
+.absolute{position:absolute}
+.accent-blue-600{accent-color:#2563eb}
+.accent-orange-500{accent-color:#f97316}
+.accent-orange-600{accent-color:#ea580c}
+.accent-purple-600{accent-color:#9333ea}
+.accent-teal-600{accent-color:#0d9488}
+.accent-violet-600{accent-color:#7c3aed}
+.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur);backdrop-filter:var(--tw-backdrop-blur)}
+.backdrop-blur-sm{--tw-backdrop-blur:blur(4px);-webkit-backdrop-filter:var(--tw-backdrop-blur);backdrop-filter:var(--tw-backdrop-blur)}
+.bg-\[\#010101\]{background-color:#010101}
+.bg-\[\#0F0F0F\]\/95{background-color:rgb(15 15 15 / 0.95)}
+.bg-\[\#10251C\]{background-color:#10251C}
+.bg-\[\#25D366\]{background-color:#25D366}
+.bg-\[\#457DF8\]{background-color:#457DF8}
+.bg-amber-100{background-color:#fef3c7}
+.bg-amber-200\/70{background-color:rgb(253 230 138 / 0.7)}
+.bg-amber-400{background-color:#fbbf24}
+.bg-amber-50{background-color:#fffbeb}
+.bg-amber-50\/20{background-color:rgb(255 251 235 / 0.2)}
+.bg-amber-50\/40{background-color:rgb(255 251 235 / 0.4)}
+.bg-amber-50\/60{background-color:rgb(255 251 235 / 0.6)}
+.bg-amber-50\/70{background-color:rgb(255 251 235 / 0.7)}
+.bg-amber-500{background-color:#f59e0b}
+.bg-amber-500\/20{background-color:rgb(245 158 11 / 0.2)}
+.bg-amber-600{background-color:#d97706}
+.bg-blue-100{background-color:#dbeafe}
+.bg-blue-50{background-color:#eff6ff}
+.bg-blue-50\/70{background-color:rgb(239 246 255 / 0.7)}
+.bg-blue-600{background-color:#2563eb}
+.bg-emerald-100{background-color:#d1fae5}
+.bg-emerald-400{background-color:#34d399}
+.bg-emerald-50{background-color:#ecfdf5}
+.bg-emerald-50\/20{background-color:rgb(236 253 245 / 0.2)}
+.bg-emerald-50\/25{background-color:rgb(236 253 245 / 0.25)}
+.bg-emerald-500{background-color:#10b981}
+.bg-emerald-500\/10{background-color:rgb(16 185 129 / 0.1)}
+.bg-emerald-500\/20{background-color:rgb(16 185 129 / 0.2)}
+.bg-emerald-600{background-color:#059669}
+.bg-gradient-to-br{background-image:linear-gradient(to bottom right,var(--tw-gradient-stops))}
+.bg-indigo-50{background-color:#eef2ff}
+.bg-indigo-600{background-color:#4f46e5}
+.bg-orange-50{background-color:#fff7ed}
+.bg-orange-500{background-color:#f97316}
+.bg-orange-600{background-color:#ea580c}
+.bg-purple-100{background-color:#f3e8ff}
+.bg-purple-50{background-color:#faf5ff}
+.bg-purple-50\/50{background-color:rgb(250 245 255 / 0.5)}
+.bg-purple-600{background-color:#9333ea}
+.bg-rose-100{background-color:#ffe4e6}
+.bg-rose-100\/70{background-color:rgb(255 228 230 / 0.7)}
+.bg-rose-400{background-color:#fb7185}
+.bg-rose-50{background-color:#fff1f2}
+.bg-rose-50\/40{background-color:rgb(255 241 242 / 0.4)}
+.bg-rose-50\/70{background-color:rgb(255 241 242 / 0.7)}
+.bg-rose-500{background-color:#f43f5e}
+.bg-rose-500\/25{background-color:rgb(244 63 94 / 0.25)}
+.bg-rose-500\/30{background-color:rgb(244 63 94 / 0.3)}
+.bg-rose-600{background-color:#e11d48}
+.bg-sky-50{background-color:#f0f9ff}
+.bg-sky-500\/20{background-color:rgb(14 165 233 / 0.2)}
+.bg-sky-600{background-color:#0284c7}
+.bg-slate-100{background-color:#f1f5f9}
+.bg-slate-200{background-color:#e2e8f0}
+.bg-slate-300{background-color:#cbd5e1}
+.bg-slate-50{background-color:#f8fafc}
+.bg-slate-50\/50{background-color:rgb(248 250 252 / 0.5)}
+.bg-slate-50\/70{background-color:rgb(248 250 252 / 0.7)}
+.bg-slate-600{background-color:#475569}
+.bg-slate-700{background-color:#334155}
+.bg-slate-800{background-color:#1e293b}
+.bg-slate-800\/90{background-color:rgb(30 41 59 / 0.9)}
+.bg-slate-900{background-color:#0f172a}
+.bg-slate-900\/60{background-color:rgb(15 23 42 / 0.6)}
+.bg-slate-900\/90{background-color:rgb(15 23 42 / 0.9)}
+.bg-slate-900\/95{background-color:rgb(15 23 42 / 0.95)}
+.bg-teal-100{background-color:#ccfbf1}
+.bg-teal-50{background-color:#f0fdfa}
+.bg-teal-50\/70{background-color:rgb(240 253 250 / 0.7)}
+.bg-teal-500{background-color:#14b8a6}
+.bg-teal-600{background-color:#0d9488}
+.bg-violet-100{background-color:#ede9fe}
+.bg-violet-50{background-color:#f5f3ff}
+.bg-violet-50\/70{background-color:rgb(245 243 255 / 0.7)}
+.bg-violet-500{background-color:#8b5cf6}
+.bg-violet-600{background-color:#7c3aed}
+.bg-white{background-color:#ffffff}
+.bg-white\/10{background-color:rgb(255 255 255 / 0.1)}
+.bg-white\/15{background-color:rgb(255 255 255 / 0.15)}
+.bg-white\/5{background-color:rgb(255 255 255 / 0.05)}
+.bg-white\/90{background-color:rgb(255 255 255 / 0.9)}
+.block{display:block}
+.border{border-width:1px}
+.border-2{border-width:2px}
+.border-amber-200{border-color:#fde68a}
+.border-amber-200\/70{border-color:rgb(253 230 138 / 0.7)}
+.border-amber-300{border-color:#fcd34d}
+.border-amber-400{border-color:#fbbf24}
+.border-amber-400\/30{border-color:rgb(251 191 36 / 0.3)}
+.border-amber-500{border-color:#f59e0b}
+.border-amber-600{border-color:#d97706}
+.border-b{border-bottom-width:1px}
+.border-blue-200{border-color:#bfdbfe}
+.border-blue-200\/70{border-color:rgb(191 219 254 / 0.7)}
+.border-blue-300{border-color:#93c5fd}
+.border-blue-600{border-color:#2563eb}
+.border-collapse{border-collapse:collapse}
+.border-dashed{border-style:dashed}
+.border-emerald-200{border-color:#a7f3d0}
+.border-emerald-300{border-color:#6ee7b7}
+.border-emerald-400{border-color:#34d399}
+.border-emerald-400\/30{border-color:rgb(52 211 153 / 0.3)}
+.border-emerald-500\/30{border-color:rgb(16 185 129 / 0.3)}
+.border-emerald-600{border-color:#059669}
+.border-emerald-700\/60{border-color:rgb(4 120 87 / 0.6)}
+.border-indigo-200{border-color:#c7d2fe}
+.border-indigo-600{border-color:#4f46e5}
+.border-orange-200{border-color:#fed7aa}
+.border-orange-200\/80{border-color:rgb(254 215 170 / 0.8)}
+.border-orange-600{border-color:#ea580c}
+.border-purple-200{border-color:#e9d5ff}
+.border-purple-600{border-color:#9333ea}
+.border-rose-100{border-color:#ffe4e6}
+.border-rose-200{border-color:#fecdd3}
+.border-rose-200\/80{border-color:rgb(254 205 211 / 0.8)}
+.border-rose-300{border-color:#fda4af}
+.border-rose-400\/40{border-color:rgb(251 113 133 / 0.4)}
+.border-rose-500\/30{border-color:rgb(244 63 94 / 0.3)}
+.border-rose-600{border-color:#e11d48}
+.border-sky-200{border-color:#bae6fd}
+.border-sky-400\/30{border-color:rgb(56 189 248 / 0.3)}
+.border-sky-600{border-color:#0284c7}
+.border-slate-100{border-color:#f1f5f9}
+.border-slate-200{border-color:#e2e8f0}
+.border-slate-200\/80{border-color:rgb(226 232 240 / 0.8)}
+.border-slate-200\/90{border-color:rgb(226 232 240 / 0.9)}
+.border-slate-300{border-color:#cbd5e1}
+.border-slate-500{border-color:#64748b}
+.border-slate-600{border-color:#475569}
+.border-slate-700{border-color:#334155}
+.border-slate-700\/60{border-color:rgb(51 65 85 / 0.6)}
+.border-slate-700\/80{border-color:rgb(51 65 85 / 0.8)}
+.border-slate-800{border-color:#1e293b}
+.border-slate-900{border-color:#0f172a}
+.border-t{border-top-width:1px}
+.border-teal-200{border-color:#99f6e4}
+.border-teal-200\/70{border-color:rgb(153 246 228 / 0.7)}
+.border-teal-300{border-color:#5eead4}
+.border-teal-400{border-color:#2dd4bf}
+.border-teal-600{border-color:#0d9488}
+.border-violet-200{border-color:#ddd6fe}
+.border-violet-300{border-color:#c4b5fd}
+.border-violet-400{border-color:#a78bfa}
+.border-violet-600{border-color:#7c3aed}
+.border-white\/10{border-color:rgb(255 255 255 / 0.1)}
+.border-white\/15{border-color:rgb(255 255 255 / 0.15)}
+.border-zinc-800{border-color:#27272a}
+.bottom-0{bottom:0px}
+.box-border{box-sizing:border-box}
+.col-span-1{grid-column:span 1 / span 1}
+.col-span-2{grid-column:span 2 / span 2}
+.cursor-pointer{cursor:pointer}
+.duration-200{transition-duration:200ms}
+.duration-300{transition-duration:300ms}
+.fixed{position:fixed}
+.flex{display:flex}
+.flex-1{flex:1 1 0%}
+.flex-col{flex-direction:column}
+.flex-wrap{flex-wrap:wrap}
+.font-black{font-weight:900}
+.font-bold{font-weight:700}
+.font-extrabold{font-weight:800}
+.font-medium{font-weight:500}
+.font-normal{font-weight:400}
+.from-amber-500{--tw-gradient-from:#f59e0b var(--tw-gradient-from-position);--tw-gradient-to:rgb(245 158 11 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
+.from-slate-900{--tw-gradient-from:#0f172a var(--tw-gradient-from-position);--tw-gradient-to:rgb(15 23 42 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),var(--tw-gradient-to)}
+.gap-0\.5{gap:0.125rem}
+.gap-1{gap:0.25rem}
+.gap-1\.5{gap:0.375rem}
+.gap-2{gap:0.5rem}
+.gap-2\.5{gap:0.625rem}
+.gap-3{gap:0.75rem}
+.grid{display:grid}
+.grid-cols-\[1fr_auto_1fr\]{grid-template-columns:1fr auto 1fr}
+.grid-cols-\[minmax\(0\,1fr\)_auto_minmax\(0\,1fr\)\]{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.grid-cols-\[minmax\(0\,1fr\)_auto_minmax\(0\,1fr\)_auto\]{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto}
+.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.grid-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.grid-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.grid-cols-7{grid-template-columns:repeat(7,minmax(0,1fr))}
+.h-1\.5{height:0.375rem}
+.h-10{height:2.5rem}
+.h-14{height:3.5rem}
+.h-16{height:4rem}
+.h-2{height:0.5rem}
+.h-2\.5{height:0.625rem}
+.h-20{height:5rem}
+.h-3\.5{height:0.875rem}
+.h-32{height:8rem}
+.h-4{height:1rem}
+.h-5{height:1.25rem}
+.h-7{height:1.75rem}
+.h-8{height:2rem}
+.h-9{height:2.25rem}
+.h-auto{height:auto}
+.h-full{height:100%}
+.hidden{display:none}
+.inline-block{display:inline-block}
+.inline-flex{display:inline-flex}
+.inset-0{inset:0px}
+.items-baseline{align-items:baseline}
+.items-center{align-items:center}
+.items-end{align-items:flex-end}
+.items-start{align-items:flex-start}
+.items-stretch{align-items:stretch}
+.justify-between{justify-content:space-between}
+.justify-center{justify-content:center}
+.justify-end{justify-content:flex-end}
+.leading-5{line-height:1.25rem}
+.leading-none{line-height:1}
+.leading-relaxed{line-height:1.625}
+.leading-snug{line-height:1.375}
+.leading-tight{line-height:1.25}
+.left-0{left:0px}
+.left-1\/2{left:50%}
+.max-h-\[55vh\]{max-height:55vh}
+.max-h-\[90vh\]{max-height:90vh}
+.max-h-48{max-height:12rem}
+.max-h-60{max-height:15rem}
+.max-w-\[20px\]{max-width:20px}
+.max-w-\[260px\]{max-width:260px}
+.max-w-\[60\%\]{max-width:60%}
+.max-w-\[92vw\]{max-width:92vw}
+.max-w-full{max-width:100%}
+.max-w-lg{max-width:32rem}
+.max-w-md{max-width:28rem}
+.max-w-xs{max-width:20rem}
+.mb-0\.5{margin-bottom:0.125rem}
+.mb-1{margin-bottom:0.25rem}
+.mb-1\.5{margin-bottom:0.375rem}
+.mb-2{margin-bottom:0.5rem}
+.mb-2\.5{margin-bottom:0.625rem}
+.mb-3{margin-bottom:0.75rem}
+.mb-3\.5{margin-bottom:0.875rem}
+.mb-4{margin-bottom:1rem}
+.mb-5{margin-bottom:1.25rem}
+.mb-6{margin-bottom:1.5rem}
+.min-h-\[1\.25rem\]{min-height:1.25rem}
+.min-h-\[1rem\]{min-height:1rem}
+.min-h-\[34px\]{min-height:34px}
+.min-h-\[38px\]{min-height:38px}
+.min-w-\[20px\]{min-width:20px}
+.min-w-\[50px\]{min-width:50px}
+.min-w-\[62px\]{min-width:62px}
+.min-w-\[68px\]{min-width:68px}
+.min-w-\[78px\]{min-width:78px}
+.min-w-0{min-width:0px}
+.ml-0\.5{margin-left:0.125rem}
+.ml-1{margin-left:0.25rem}
+.ml-1\.5{margin-left:0.375rem}
+.ml-auto{margin-left:auto}
+.mt-0\.5{margin-top:0.125rem}
+.mt-1{margin-top:0.25rem}
+.mt-1\.5{margin-top:0.375rem}
+.mt-2{margin-top:0.5rem}
+.mt-3{margin-top:0.75rem}
+.mt-4{margin-top:1rem}
+.mx-auto{margin-left:auto;margin-right:auto}
+.object-contain{object-fit:contain}
+.opacity-0{opacity:0}
+.opacity-100{opacity:1}
+.opacity-50{opacity:0.5}
+.opacity-70{opacity:0.7}
+.opacity-75{opacity:0.75}
+.opacity-80{opacity:0.8}
+.opacity-85{opacity:0.85}
+.overflow-hidden{overflow:hidden}
+.overflow-x-auto{overflow-x:auto}
+.overflow-x-hidden{overflow-x:hidden}
+.overflow-y-auto{overflow-y:auto}
+.p-0{padding:0px}
+.p-0\.5{padding:0.125rem}
+.p-1{padding:0.25rem}
+.p-2\.5{padding:0.625rem}
+.p-3{padding:0.75rem}
+.p-3\.5{padding:0.875rem}
+.p-4{padding:1rem}
+.p-5{padding:1.25rem}
+.p-6{padding:1.5rem}
+.p-8{padding:2rem}
+.pb-0\.5{padding-bottom:0.125rem}
+.pb-1{padding-bottom:0.25rem}
+.pb-2{padding-bottom:0.5rem}
+.pb-3{padding-bottom:0.75rem}
+.pb-40{padding-bottom:10rem}
+.pl-3{padding-left:0.75rem}
+.pl-4{padding-left:1rem}
+.pl-6{padding-left:1.5rem}
+.pointer-events-auto{pointer-events:auto}
+.pointer-events-none{pointer-events:none}
+.pr-0\.5{padding-right:0.125rem}
+.pr-8{padding-right:2rem}
+.pt-0\.5{padding-top:0.125rem}
+.pt-1{padding-top:0.25rem}
+.pt-1\.5{padding-top:0.375rem}
+.pt-2{padding-top:0.5rem}
+.pt-2\.5{padding-top:0.625rem}
+.pt-3{padding-top:0.75rem}
+.px-0\.5{padding-left:0.125rem;padding-right:0.125rem}
+.px-1{padding-left:0.25rem;padding-right:0.25rem}
+.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}
+.px-2{padding-left:0.5rem;padding-right:0.5rem}
+.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}
+.px-3{padding-left:0.75rem;padding-right:0.75rem}
+.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}
+.px-4{padding-left:1rem;padding-right:1rem}
+.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}
+.py-1{padding-top:0.25rem;padding-bottom:0.25rem}
+.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}
+.py-2{padding-top:0.5rem;padding-bottom:0.5rem}
+.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}
+.py-3{padding-top:0.75rem;padding-bottom:0.75rem}
+.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}
+.py-4{padding-top:1rem;padding-bottom:1rem}
+.py-6{padding-top:1.5rem;padding-bottom:1.5rem}
+.py-8{padding-top:2rem;padding-bottom:2rem}
+.relative{position:relative}
+.right-0{right:0px}
+.right-2\.5{right:0.625rem}
+.ring-1{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}
+.ring-2{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}
+.ring-emerald-100{--tw-ring-color:#d1fae5}
+.ring-offset-1{--tw-ring-offset-width:1px}
+.ring-offset-slate-900{--tw-ring-offset-color:#0f172a}
+.ring-orange-400{--tw-ring-color:#fb923c}
+.ring-slate-300{--tw-ring-color:#cbd5e1}
+.ring-teal-100{--tw-ring-color:#ccfbf1}
+.ring-violet-100{--tw-ring-color:#ede9fe}
+.rounded{border-radius:0.25rem}
+.rounded-2xl{border-radius:1rem}
+.rounded-3xl{border-radius:1.5rem}
+.rounded-full{border-radius:9999px}
+.rounded-lg{border-radius:0.5rem}
+.rounded-md{border-radius:0.375rem}
+.rounded-t-3xl{border-top-left-radius:1.5rem;border-top-right-radius:1.5rem}
+.rounded-t-md{border-top-left-radius:0.375rem;border-top-right-radius:0.375rem}
+.rounded-xl{border-radius:0.75rem}
+.scale-110{--tw-scale-x:1.1;--tw-scale-y:1.1;transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}
+.select-none{-webkit-user-select:none;user-select:none}
+.select-text{-webkit-user-select:text;user-select:text}
+.shadow-\[0_-4px_16px_rgba\(0\,0\,0\,0\.06\)\]{--tw-shadow:0 -4px 16px rgba(0,0,0,0.06);--tw-shadow-colored:0 -4px 16px rgba(0,0,0,0.06);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}
+.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}
+.shadow-blue-500\/20{--tw-shadow-color:rgb(59 130 246 / 0.2);--tw-shadow:var(--tw-shadow-colored)}
+.shadow-blue-500\/25{--tw-shadow-color:rgb(59 130 246 / 0.25);--tw-shadow:var(--tw-shadow-colored)}
+.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1),0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color),0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}
+.shadow-md{--tw-shadow:0 4px 6px -1px rgb(0 0 0 / 0.1),0 2px 4px -2px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color),0 2px 4px -2px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}
+.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}
+.shadow-xl{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1),0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color),0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}
+.shrink-0{flex-shrink:0}
+.space-x-2>:not([hidden])~:not([hidden]){margin-left:0.5rem}
+.space-x-4>:not([hidden])~:not([hidden]){margin-left:1rem}
+.space-y-0\.5>:not([hidden])~:not([hidden]){margin-top:0.125rem}
+.space-y-1\.5>:not([hidden])~:not([hidden]){margin-top:0.375rem}
+.space-y-2>:not([hidden])~:not([hidden]){margin-top:0.5rem}
+.space-y-2\.5>:not([hidden])~:not([hidden]){margin-top:0.625rem}
+.space-y-3>:not([hidden])~:not([hidden]){margin-top:0.75rem}
+.space-y-3\.5>:not([hidden])~:not([hidden]){margin-top:0.875rem}
+.space-y-4>:not([hidden])~:not([hidden]){margin-top:1rem}
+.sticky{position:sticky}
+.text-\[\#457DF8\]{color:#457DF8}
+.text-\[10px\]{font-size:10px}
+.text-\[11px\]{font-size:11px}
+.text-\[8px\]{font-size:8px}
+.text-\[9px\]{font-size:9px}
+.text-2xl{font-size:1.5rem;line-height:2rem}
+.text-amber-200{color:#fde68a}
+.text-amber-300{color:#fcd34d}
+.text-amber-400{color:#fbbf24}
+.text-amber-700{color:#b45309}
+.text-amber-800{color:#92400e}
+.text-amber-900{color:#78350f}
+.text-base{font-size:1rem;line-height:1.5rem}
+.text-blue-700{color:#1d4ed8}
+.text-blue-800{color:#1e40af}
+.text-blue-900{color:#1e3a8a}
+.text-center{text-align:center}
+.text-emerald-100{color:#d1fae5}
+.text-emerald-200{color:#a7f3d0}
+.text-emerald-300{color:#6ee7b7}
+.text-emerald-400{color:#34d399}
+.text-emerald-700{color:#047857}
+.text-emerald-800{color:#065f46}
+.text-emerald-900{color:#064e3b}
+.text-indigo-700{color:#4338ca}
+.text-left{text-align:left}
+.text-lg{font-size:1.125rem;line-height:1.75rem}
+.text-orange-400{color:#fb923c}
+.text-orange-600{color:#ea580c}
+.text-orange-700{color:#c2410c}
+.text-orange-800{color:#9a3412}
+.text-purple-300{color:#d8b4fe}
+.text-purple-700{color:#7e22ce}
+.text-right{text-align:right}
+.text-rose-200{color:#fecdd3}
+.text-rose-300{color:#fda4af}
+.text-rose-400{color:#fb7185}
+.text-rose-600{color:#e11d48}
+.text-rose-700{color:#be123c}
+.text-rose-800{color:#9f1239}
+.text-rose-900{color:#881337}
+.text-sky-200{color:#bae6fd}
+.text-sky-300{color:#7dd3fc}
+.text-sky-700{color:#0369a1}
+.text-sky-800{color:#075985}
+.text-slate-200{color:#e2e8f0}
+.text-slate-300{color:#cbd5e1}
+.text-slate-400{color:#94a3b8}
+.text-slate-500{color:#64748b}
+.text-slate-600{color:#475569}
+.text-slate-700{color:#334155}
+.text-slate-800{color:#1e293b}
+.text-slate-900{color:#0f172a}
+.text-slate-950{color:#020617}
+.text-sm{font-size:0.875rem;line-height:1.25rem}
+.text-teal-700{color:#0f766e}
+.text-teal-800{color:#115e59}
+.text-teal-900{color:#134e4a}
+.text-violet-700{color:#6d28d9}
+.text-violet-900{color:#4c1d95}
+.text-white{color:#ffffff}
+.text-xl{font-size:1.25rem;line-height:1.75rem}
+.text-xs{font-size:0.75rem;line-height:1rem}
+.to-blue-950{--tw-gradient-to:#172554 var(--tw-gradient-to-position)}
+.to-orange-600{--tw-gradient-to:#ea580c var(--tw-gradient-to-position)}
+.top-0{top:0px}
+.top-1\/2{top:50%}
+.top-16{top:4rem}
+.tracking-\[0\.5em\]{letter-spacing:0.5em}
+.tracking-tight{letter-spacing:-0.025em}
+.tracking-wider{letter-spacing:0.05em}
+.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter;transition-timing-function:cubic-bezier(0.4,0,0.2,1);transition-duration:150ms}
+.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4,0,0.2,1);transition-duration:150ms}
+.transition-opacity{transition-property:opacity;transition-timing-function:cubic-bezier(0.4,0,0.2,1);transition-duration:150ms}
+.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}
+.-translate-y-1\/2{--tw-translate-y:-50%;transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}
+.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.underline{text-decoration-line:underline}
+.uppercase{text-transform:uppercase}
+.via-slate-900{--tw-gradient-to:rgb(15 23 42 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from),#0f172a var(--tw-gradient-via-position),var(--tw-gradient-to)}
+.w-10{width:2.5rem}
+.w-16{width:4rem}
+.w-2{width:0.5rem}
+.w-2\.5{width:0.625rem}
+.w-20{width:5rem}
+.w-3\.5{width:0.875rem}
+.w-4{width:1rem}
+.w-5{width:1.25rem}
+.w-6{width:1.5rem}
+.w-7{width:1.75rem}
+.w-8{width:2rem}
+.w-9{width:2.25rem}
+.w-full{width:100%}
+.whitespace-nowrap{white-space:nowrap}
+.whitespace-pre-line{white-space:pre-line}
+.z-10{z-index:10}
+.z-20{z-index:20}
+.z-30{z-index:30}
+.z-50{z-index:50}
+.last\:border-0:last-child{border-width:0px}
+.hover\:bg-\[\#20bd5a\]:hover{background-color:#20bd5a}
+.hover\:bg-amber-100:hover{background-color:#fef3c7}
+.hover\:bg-amber-300:hover{background-color:#fcd34d}
+.hover\:bg-amber-400:hover{background-color:#fbbf24}
+.hover\:bg-amber-500\/30:hover{background-color:rgb(245 158 11 / 0.3)}
+.hover\:bg-amber-600:hover{background-color:#d97706}
+.hover\:bg-blue-100:hover{background-color:#dbeafe}
+.hover\:bg-blue-200:hover{background-color:#bfdbfe}
+.hover\:bg-blue-500:hover{background-color:#3b82f6}
+.hover\:bg-emerald-100:hover{background-color:#d1fae5}
+.hover\:bg-emerald-500\/30:hover{background-color:rgb(16 185 129 / 0.3)}
+.hover\:bg-orange-100:hover{background-color:#ffedd5}
+.hover\:bg-orange-700:hover{background-color:#c2410c}
+.hover\:bg-purple-100:hover{background-color:#f3e8ff}
+.hover\:bg-purple-500:hover{background-color:#a855f7}
+.hover\:bg-rose-100:hover{background-color:#ffe4e6}
+.hover\:bg-rose-50:hover{background-color:#fff1f2}
+.hover\:bg-rose-700:hover{background-color:#be123c}
+.hover\:bg-sky-500\/30:hover{background-color:rgb(14 165 233 / 0.3)}
+.hover\:bg-slate-100:hover{background-color:#f1f5f9}
+.hover\:bg-slate-200:hover{background-color:#e2e8f0}
+.hover\:bg-slate-50:hover{background-color:#f8fafc}
+.hover\:bg-slate-700:hover{background-color:#334155}
+.hover\:bg-slate-800:hover{background-color:#1e293b}
+.hover\:bg-teal-100:hover{background-color:#ccfbf1}
+.hover\:bg-violet-100:hover{background-color:#ede9fe}
+.hover\:bg-white\/15:hover{background-color:rgb(255 255 255 / 0.15)}
+.hover\:bg-white\/20:hover{background-color:rgb(255 255 255 / 0.2)}
+.hover\:border-slate-300:hover{border-color:#cbd5e1}
+.hover\:text-rose-600:hover{color:#e11d48}
+.hover\:text-slate-600:hover{color:#475569}
+.focus\:bg-white:focus{background-color:#ffffff}
+.focus\:border-orange-500:focus{border-color:#f97316}
+.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}
+.active\:bg-\[\#457DF8\]:active{background-color:#457DF8}
+.active\:bg-slate-600:active{background-color:#475569}
+@media (min-width:640px){.sm\:items-center{align-items:center}.sm\:p-4{padding:1rem}.sm\:rounded-3xl{border-radius:1.5rem}.sm\:text-base{font-size:1rem;line-height:1.5rem}}
+
     body {
-      font-family: "Chakra Petch", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "PingFang HK", "Microsoft JhengHei", sans-serif !important;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", "Helvetica Neue", Arial, sans-serif !important;
       background-color: #010101 !important;
       color: #F4F4F5 !important;
       color-scheme: dark;
@@ -49,7 +573,8 @@
       text-align: left;
     }
     .font-jti, #header-org-title, #pin-lock-screen h2 {
-      font-family: "Orbitron", "Chakra Petch", "Noto Sans TC", "PingFang HK", sans-serif !important;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Microsoft JhengHei", "Helvetica Neue", Arial, sans-serif !important;
+      letter-spacing: -0.01em;
     }
     html body .bg-white { background-color: #121215; border-color: #27272A; }
     html body .bg-white.jti-logo-box { background-color: #FFFFFF !important; border-color: #E4E4E7 !important; }
@@ -176,7 +701,7 @@
           🔒
         </button>
         <!-- 月份／年份切換器 -->
-        <div class="flex items-center bg-slate-800/90 border border-slate-700 rounded-xl p-0.5 shrink-0">
+        <div id="header-period-box" class="flex items-center bg-slate-800/90 border border-slate-700 rounded-xl p-0.5 shrink-0">
           <button onclick="changeHeaderPeriod(-1)" aria-label="上一期" class="w-7 h-7 rounded-lg hover:bg-slate-700 active:bg-slate-600 flex items-center justify-center text-slate-300 transition">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
           </button>
@@ -185,6 +710,12 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
           </button>
         </div>
+      </div>
+    </div>
+    <div id="sw-update-banner" class="hidden bg-blue-600 text-white text-[11px] font-bold px-3.5 py-1.5">
+      <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+        <span>✨ 偵測到新版本已下載，重新載入即可使用</span>
+        <button onclick="applySwUpdate()" class="shrink-0 bg-white text-blue-700 px-2.5 py-0.5 rounded-md font-black">立即更新</button>
       </div>
     </div>
     <div id="storage-warning-banner" class="hidden bg-rose-600 text-white text-[11px] font-bold px-3.5 py-1.5">
@@ -218,28 +749,32 @@
       </div>
     </div>
   </div>
-  <!-- 底部五大主導航欄 -->
+  <!-- 底部六大主導航欄 -->
   <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white/90 backdrop-blur-md border-t border-slate-200 pb-safe shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
-    <div class="max-w-lg mx-auto grid grid-cols-5 h-16">
+    <div class="max-w-lg mx-auto grid grid-cols-6 h-16">
       <button onclick="switchTab('rollcall')" id="nav-rollcall" class="flex flex-col items-center justify-center space-y-0.5 text-[#457DF8] font-bold transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-        <span class="text-[10px]">課堂點名</span>
+        <span class="text-[10px]">點名</span>
       </button>
       <button onclick="switchTab('weekly')" id="nav-weekly" class="flex flex-col items-center justify-center space-y-0.5 text-slate-400 hover:text-slate-600 font-medium transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-        <span class="text-[10px]">每週通知</span>
+        <span class="text-[10px]">通知</span>
       </button>
       <button onclick="switchTab('billing')" id="nav-billing" class="flex flex-col items-center justify-center space-y-0.5 text-slate-400 hover:text-slate-600 font-medium transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-        <span class="text-[10px]">月結訊息</span>
+        <span class="text-[10px]">月結</span>
+      </button>
+      <button onclick="switchTab('pb')" id="nav-pb" class="flex flex-col items-center justify-center space-y-0.5 text-slate-400 hover:text-slate-600 font-medium transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 2h6"/></svg>
+        <span class="text-[10px]">PB紀錄</span>
       </button>
       <button onclick="switchTab('reports')" id="nav-reports" class="flex flex-col items-center justify-center space-y-0.5 text-slate-400 hover:text-slate-600 font-medium transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-        <span class="text-[10px]">報表統計</span>
+        <span class="text-[10px]">報表</span>
       </button>
       <button onclick="switchTab('settings')" id="nav-settings" class="flex flex-col items-center justify-center space-y-0.5 text-slate-400 hover:text-slate-600 font-medium transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-        <span class="text-[10px]">學生設定</span>
+        <span class="text-[10px]">設定</span>
       </button>
     </div>
   </nav>
@@ -260,11 +795,27 @@
   <script>
 
     // 1. 安全本機儲存層 (保持相同 STORAGE_KEY，覆蓋更新即無縫留住資料) 100% 空白外殼，不含任何學生、電話、戶口或訂場個人資料
+    const APP_VERSION = '3.3';
     const STORAGE_KEY = 'coach_attendance_privacy_shell_v1';
     const PIN_STORAGE_KEY = 'coach_attendance_local_pin_v1';
     const PIN_META_KEY = 'coach_attendance_local_pin_meta_v1';
     function roundMoney(v) { return Math.round((Number(v) || 0) * 100) / 100; }
     function normPbValue(v) { if (v === '' || v === null || v === undefined) return ''; const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : ''; }
+    function normPbScore(v) { if (v === '' || v === null || v === undefined) return ''; const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : ''; }
+    const DEFAULT_PB_EVENTS = [
+      { id: 'cycle_30s', name: '30秒單車步', shortName: '30s單車步', unit: '下', category: 'speed', builtin: true },
+      { id: 'cycle_3m', name: '3分鐘單車步', shortName: '3m單車步', unit: '下', category: 'speed', builtin: true }
+    ];
+    const PB_TRICK_SUGGESTIONS = [
+      { name: '交叉開', shortName: '交叉開', unit: '下' },
+      { name: '二重跳', shortName: '二重跳', unit: '下' },
+      { name: '三重跳', shortName: '三重跳', unit: '下' },
+      { name: '後跳單車步', shortName: '後單車', unit: '下' },
+      { name: '側甩交叉', shortName: '側甩交叉', unit: '下' },
+      { name: '開合跳', shortName: '開合跳', unit: '下' },
+      { name: '單腳跳', shortName: '單腳跳', unit: '下' },
+      { name: '蹲跳', shortName: '蹲跳', unit: '下' }
+    ];
     const memoryStorageFallback = {};
     let storageWriteFailed = false;
     function safeGetStorage(key) {
@@ -1158,11 +1709,14 @@
           groups: [],
           timePresets: deepClone(DEFAULT_TIME_PRESETS),
           studioPresets: deepClone(DEFAULT_STUDIO_PRESETS),
+          pbEvents: deepClone(DEFAULT_PB_EVENTS),
           siblingMeta: {},
           receiptOptions: { showMonth: true, showClassCount: true, showDates: true, showLeaveNote: true }
         },
         students: [],
         sessions: [],
+        pbLogs: [],
+        pbEventDates: {},
         paidStatus: {},
         weekNotes: {},
         weekNotified: {},
@@ -1274,7 +1828,12 @@
       currentWeekMonday: getMondayOfDateStr(getLocalTodayStr()),
       weeklySelectedIds: null,
       weeklyParentFilter: 'all',
-      weeklyParentOverrides: {}
+      weeklyParentOverrides: {},
+      pbViewMode: 'dates',
+      pbSelectedEventId: 'cycle_30s',
+      pbSearchQuery: '',
+      pbGroupFilter: '',
+      pbIncludeArchived: false
     };
     let undoAction = null;
     let storageCorrupt = false;
@@ -1353,17 +1912,36 @@
       }
       if (state.weekNotified && typeof state.weekNotified === 'object') {
         const nextNotified = {};
-        Object.entries(state.weekNotified).forEach(([k, v]) => {
-          const m = k.match(/^stu_(.+)$/);
-          if (m && Object.prototype.hasOwnProperty.call(stuRemap, m[1])) {
-            nextNotified['stu_' + stuRemap[m[1]]] = v;
-          } else if (Object.prototype.hasOwnProperty.call(stuRemap, k)) {
-            nextNotified[stuRemap[k]] = v;
+        Object.entries(state.weekNotified).forEach(([weekKey, inner]) => {
+          if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
+            const nextInner = {};
+            Object.entries(inner).forEach(([parentKey, flag]) => {
+              const m = parentKey.match(/^stu_(.+)$/);
+              if (m && Object.prototype.hasOwnProperty.call(stuRemap, m[1])) {
+                nextInner['stu_' + stuRemap[m[1]]] = flag;
+              } else {
+                nextInner[parentKey] = flag;
+              }
+            });
+            nextNotified[weekKey] = nextInner;
           } else {
-            nextNotified[k] = v;
+            const m = weekKey.match(/^stu_(.+)$/);
+            if (m && Object.prototype.hasOwnProperty.call(stuRemap, m[1])) {
+              nextNotified['stu_' + stuRemap[m[1]]] = inner;
+            } else {
+              nextNotified[weekKey] = inner;
+            }
           }
         });
         state.weekNotified = nextNotified;
+      }
+      if (Array.isArray(state.pbLogs)) {
+        state.pbLogs = state.pbLogs.map(log => {
+          if (!log || typeof log !== 'object') return null;
+          const sid = String(log.studentId || '');
+          const mappedId = Object.prototype.hasOwnProperty.call(stuRemap, sid) ? stuRemap[sid] : sid;
+          return { ...log, studentId: mappedId };
+        }).filter(Boolean);
       }
     }
     function initializeApp() {
@@ -1388,11 +1966,14 @@
                 groups: Array.isArray(pSet.groups) ? pSet.groups : [],
                 timePresets: normalizeTimePresets(pSet.timePresets),
                 studioPresets: normalizeStudioPresets(pSet.studioPresets || parsed.studioPresets),
+                pbEvents: normalizePbEvents(pSet.pbEvents || parsed.pbEvents),
                 siblingMeta: (pSet.siblingMeta && typeof pSet.siblingMeta === 'object') ? deepClone(pSet.siblingMeta) : {},
                 receiptOptions: { ...state.settings.receiptOptions, ...(pSet.receiptOptions || {}) }
               },
               students: normStudents,
               sessions: Array.isArray(parsed.sessions) ? parsed.sessions.filter(x => x && typeof x === 'object').map(s => normalizeSessionObject(s, normStudents)) : [],
+              pbLogs: normalizePbLogs(parsed.pbLogs),
+              pbEventDates: normalizePbEventDates(parsed.pbEventDates),
               paidStatus: normalizePaidStatusMap(parsed.paidStatus),
               weekNotes: (parsed.weekNotes && typeof parsed.weekNotes === 'object') ? deepClone(parsed.weekNotes) : (pSet.weekNotes && typeof pSet.weekNotes === 'object' ? deepClone(pSet.weekNotes) : {}),
               weekNotified: (parsed.weekNotified && typeof parsed.weekNotified === 'object') ? deepClone(parsed.weekNotified) : (pSet.weekNotified && typeof pSet.weekNotified === 'object' ? deepClone(pSet.weekNotified) : {})
@@ -1405,6 +1986,7 @@
         }
       }
       sanitizeStateIds();
+      migrateLegacyStudentPbToLogs();
       cleanupSingletonSiblingGroups();
       if (!/^\d{4}-\d{2}$/.test(String(state.currentMonth || ''))) state.currentMonth = getCurrentSystemMonth();
       uiState.reportYear = parseInt(state.currentMonth.slice(0, 4), 10) || new Date().getFullYear();
@@ -2147,6 +2729,7 @@
           const archivedCount = students.filter(s => s && s.archived).length;
           const pkgCount = students.filter(s => s && s.usePackage).length;
           const pbCount = students.filter(s => s && (normPbValue(s.pbCycle30s) !== '' || normPbValue(s.pbCycle3m) !== '')).length;
+          const pbLogCount = Array.isArray(data.pbLogs) ? data.pbLogs.length : 0;
           const phoneCount = students.filter(s => s && (s.parentPhone || s.phone)).length;
           const regCount = students.filter(s => s && Array.isArray(s.regularDays) && s.regularDays.length > 0).length;
           const months = sessions.map(s => s.month || (s.date ? String(s.date).slice(0, 7) : '')).filter(m => /^\d{4}-\d{2}$/.test(m)).sort();
@@ -2164,7 +2747,7 @@
               <div class="flex items-center justify-between"><span class="text-slate-500 font-bold">學生名單</span><span class="font-black text-slate-900">${students.length} 人${archivedCount ? `（含 ${archivedCount} 已封存）` : ''}</span></div>
               <div class="flex items-center justify-between"><span class="text-slate-500 font-bold">課堂紀錄</span><span class="font-black text-slate-900">${sessions.length} 堂</span></div>
               <div class="flex items-center justify-between"><span class="text-slate-500 font-bold">涵蓋月份</span><span class="font-bold text-slate-800">${escapeHtml(monthRange)}</span></div>
-              <div class="flex items-center justify-between"><span class="text-slate-500 font-bold">進階欄位</span><span class="font-bold text-slate-700">常規日 ${regCount} · 電話 ${phoneCount} · 套票 ${pkgCount} · PB ${pbCount}</span></div>
+              <div class="flex items-center justify-between"><span class="text-slate-500 font-bold">進階欄位</span><span class="font-bold text-slate-700">常規日 ${regCount} · 電話 ${phoneCount} · 套票 ${pkgCount} · PB ${pbCount}${pbLogCount ? `（${pbLogCount}筆紀錄）` : ''}</span></div>
               <div class="flex items-center justify-between"><span class="text-slate-500 font-bold">收款資料</span><span class="font-bold ${hasPayInfo ? 'text-emerald-700' : 'text-slate-400'}">${hasPayInfo ? '已包含' : '未填寫'}</span></div>
               ${data.exportedAt ? `<div class="flex items-center justify-between pt-1.5 border-t border-slate-200"><span class="text-slate-500 font-bold">建立時間</span><span class="font-medium text-slate-600">${escapeHtml(String(data.exportedAt).slice(0, 10))}</span></div>` : ''}
             </div>
@@ -2219,15 +2802,19 @@
         groups: Array.isArray(impSet.groups) ? impSet.groups : [],
         timePresets: normalizeTimePresets(impSet.timePresets),
         studioPresets: normalizeStudioPresets(impSet.studioPresets || data.studioPresets),
+        pbEvents: normalizePbEvents(impSet.pbEvents || data.pbEvents),
         siblingMeta: (impSet.siblingMeta && typeof impSet.siblingMeta === 'object') ? deepClone(impSet.siblingMeta) : {},
         receiptOptions: { showMonth: true, showClassCount: true, showDates: true, showLeaveNote: true, ...(impSet.receiptOptions || {}) }
       };
       state.students = normStudents;
       state.sessions = data.sessions.filter(x => x && typeof x === 'object').map(s => normalizeSessionObject(s, normStudents));
-      sanitizeStateIds();
+      state.pbLogs = normalizePbLogs(data.pbLogs);
+      state.pbEventDates = normalizePbEventDates(data.pbEventDates);
       state.paidStatus = normalizePaidStatusMap(data.paidStatus);
       state.weekNotes = (data.weekNotes && typeof data.weekNotes === 'object') ? deepClone(data.weekNotes) : ((impSet.weekNotes && typeof impSet.weekNotes === 'object') ? deepClone(impSet.weekNotes) : {});
       state.weekNotified = (data.weekNotified && typeof data.weekNotified === 'object') ? deepClone(data.weekNotified) : ((impSet.weekNotified && typeof impSet.weekNotified === 'object') ? deepClone(impSet.weekNotified) : {});
+      sanitizeStateIds();
+      migrateLegacyStudentPbToLogs();
       if (data.hideZeroBills !== undefined) state.hideZeroBills = Boolean(data.hideZeroBills);
       if (['compact', 'detailed', 'template'].includes(data.messageFormat)) state.messageFormat = data.messageFormat;
       state.lastBackupAt = data.lastBackupAt || data.exportedAt || new Date().toISOString();
@@ -2256,12 +2843,14 @@
       persistState();
       const payload = {
         app: 'CoachAttendancePrivacyEdition',
-        version: '3.3',
+        version: APP_VERSION,
         exportedAt: nowIso,
         lastBackupAt: nowIso,
         settings: state.settings,
         students: state.students,
         sessions: state.sessions,
+        pbLogs: state.pbLogs || [],
+        pbEventDates: state.pbEventDates || {},
         paidStatus: state.paidStatus,
         weekNotes: state.weekNotes,
         weekNotified: state.weekNotified,
@@ -2472,6 +3061,7 @@
       if (e.target.id === 'modal-backdrop') closeModal();
     });
     function changeHeaderPeriod(delta) {
+      if (uiState.activeTab === 'pb') return;
       if (uiState.activeTab === 'reports') {
         uiState.reportYear += delta;
         uiState.reportSelectedMonth = null;
@@ -2508,6 +3098,8 @@
       const org = state.settings.orgName || 'JTI';
       const titleEl = document.getElementById('header-org-title');
       if (titleEl) titleEl.textContent = `${org} 點名通`;
+      const periodBox = document.getElementById('header-period-box');
+      if (periodBox) periodBox.classList.toggle('hidden', uiState.activeTab === 'pb');
       const periodEl = document.getElementById('header-period-display');
       if (periodEl) {
         if (uiState.activeTab === 'reports') periodEl.textContent = `${uiState.reportYear}年`;
@@ -2526,7 +3118,7 @@
         lockBtn.classList.toggle('hidden', !hasPin);
         lockBtn.classList.toggle('flex', hasPin);
       }
-      ['rollcall', 'weekly', 'billing', 'reports', 'settings'].forEach(key => {
+      ['rollcall', 'weekly', 'billing', 'pb', 'reports', 'settings'].forEach(key => {
         const el = document.getElementById(`nav-${key}`);
         if (!el) return;
         el.className = key === uiState.activeTab
@@ -4333,7 +4925,9 @@
         const bill = billsMap[billKey];
         if (!bill.memberObjects.some(m => m.id === stu.id)) { bill.members.push(stu.name); bill.memberObjects.push(stu); }
         records.forEach(rec => {
-          bill.totalClasses += (Number(rec.classCount) || 1); bill.totalHours += rec.opt.hours; bill.totalFee = Math.round((bill.totalFee + rec.opt.fee) * 100) / 100;
+          bill.totalClasses += (Number(rec.classCount) || 1);
+          bill.totalHours = Math.round((bill.totalHours + rec.opt.hours) * 100) / 100;
+          bill.totalFee = Math.round((bill.totalFee + rec.opt.fee) * 100) / 100;
           if (rec.isPackage) bill.packageClasses += (Number(rec.packageCount) || 1);
           if (rec.isMakeup) bill.makeupClasses += (Number(rec.makeupCount) || 1);
           bill.details.push({ studentName: stu.name, ...rec });
@@ -4957,8 +5551,8 @@
         const mSesCount = state.sessions.filter(s => (s.month || (s.date ? s.date.slice(0, 7) : '')) === mStr).length;
         const bills = calculateMonthlyBills(mStr, true);
         let rev = 0, paid = 0, pres = 0, lvs = 0;
-        bills.forEach(b => { rev += b.totalFee; pres += b.totalClasses; lvs += b.leaveCount; if (isBillPaidStatus(`${mStr}_${b.billKey}`)) paid += b.totalFee; });
-        rows.push([mStr, mSesCount, pres, lvs, rev, paid, rev - paid]);
+        bills.forEach(b => { rev = roundMoney(rev + b.totalFee); pres += b.totalClasses; lvs += b.leaveCount; if (isBillPaidStatus(`${mStr}_${b.billKey}`)) paid = roundMoney(paid + b.totalFee); });
+        rows.push([mStr, mSesCount, pres, lvs, rev, paid, roundMoney(rev - paid)]);
       }
       downloadCSVFile(rows, `${sanitizeFilename(state.settings.orgName || 'JTI')}_${year}年度收入報表.csv`);
       showToast(`已匯出 ${year} 年度收入 CSV`);
@@ -5004,14 +5598,22 @@
       updateTemplateLivePreview();
       showToast('已還原預設訊息範本');
     }
-    // 修正：本機 file:// 協議下改用 reload()，避免 ?refresh= 導致路徑打唔開
-    function safeReloadAppUI() {
+    // 修正：本機 file:// 協議下改用 reload()，避免 ?refresh= 導致路徑打唔開；HTTPS 下順帶檢查 Service Worker 更新
+    async function safeReloadAppUI() {
       persistState();
-      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
-        window.location.href = `${window.location.pathname}?refresh=${Date.now()}`;
-      } else {
-        window.location.reload();
-      }
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg) {
+            await reg.update();
+            if (reg.waiting) {
+              reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+              return;
+            }
+          }
+        }
+      } catch (e) {}
+      window.location.reload();
     }
     function renderSettingsTab() {
       const hasPinLock = isPinEnabled();
@@ -5055,6 +5657,10 @@
                   ${stu.birthDate ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">🎂 ${escapeHtml(stu.birthDate)}</span>` : ''}
                   ${normPbValue(stu.pbCycle30s) !== '' ? `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200/70 font-bold" ${stu.pbUpdatedAt ? `title="更新於 ${escapeHtml(stu.pbUpdatedAt)}"` : ''}>🏃 30s PB: ${escapeHtml(stu.pbCycle30s)}</span>` : ''}
                   ${normPbValue(stu.pbCycle3m) !== '' ? `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200/70 font-bold" ${stu.pbUpdatedAt ? `title="更新於 ${escapeHtml(stu.pbUpdatedAt)}"` : ''}>⏱️ 3m PB: ${escapeHtml(stu.pbCycle3m)}</span>` : ''}
+                  ${getPbEvents().filter(ev => !ev.builtin).map(ev => {
+                    const best = getStudentEventBest(stu.id, ev.id);
+                    return best ? `<span class="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 font-bold">${escapeHtml(ev.shortName || ev.name)}: ${escapeHtml(best.value)}${escapeHtml(ev.unit || '')}</span>` : '';
+                  }).join('')}
                   ${stu.parentPhone ? `<span class="text-emerald-700 font-bold">WA ${maskPhoneDisplay(stu.parentPhone)}</span>` : ''}
                   ${pk.enabled ? `<span class="font-bold ${pk.remaining <= 2 ? 'text-rose-600' : 'text-teal-700'}">套票餘 ${pk.remaining} 堂</span>` : ''}
                   ${mk > 0 ? `<span class="text-violet-700 font-bold">待補 ${mk} 堂</span>` : ''}
@@ -5077,7 +5683,7 @@
               <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full ${backupBadge.urgent ? 'bg-amber-400' : 'bg-emerald-400'}"></span><h3 class="font-black text-base">私人備份檔 (.json) 管理</h3></div>
               <span class="text-[10px] font-bold border px-2 py-0.5 rounded-full ${backupBadge.cls}">${backupBadge.text}</span>
             </div>
-            <p class="text-xs text-slate-300 leading-relaxed">支援匯入 v2.2 / v3.0 / v3.1 / v3.2 / v4.7 備份檔，建議定期匯出儲存於手機「檔案 (Files)」或 iCloud。</p>
+            <p class="text-xs text-slate-300 leading-relaxed">支援匯入 v2.2 / v3.0 / v3.1 / v3.2 / v3.3 / v4.7 備份檔（含 PB 紀錄與自訂花式項目），建議定期匯出儲存於手機「檔案 (Files)」或 iCloud。</p>
             <div class="grid grid-cols-2 gap-2.5">
               <button onclick="exportPrivateBackupJSON()" class="py-3 px-3 rounded-2xl bg-[#457DF8] hover:bg-blue-500 text-white font-black text-xs shadow-md">匯出最新私人備份檔</button>
               <button onclick="triggerBackupImport()" class="py-3 px-3 rounded-2xl bg-white/15 text-white font-black text-xs border border-white/15">匯入私人備份檔</button>
@@ -5456,6 +6062,7 @@
       storageCorrupt = false;
       undoAction = null; state = createEmptyShellState();
       uiState.searchQuery = ''; uiState.rollcallGroupFilter = ''; uiState.filterMode = 'all'; uiState.billingFilter = 'all'; uiState.chipsScrollLeftByMonth = {};
+      uiState.pbViewMode = 'dates'; uiState.pbSelectedEventId = 'cycle_30s'; uiState.pbSearchQuery = ''; uiState.pbGroupFilter = ''; uiState.pbIncludeArchived = false;
       resetWeeklySelectionState();
       closeModal(); renderApp(); showToast('已清空並還原空白外殼');
     }
@@ -5554,6 +6161,7 @@
               <label class="block text-[10px] font-bold text-blue-800 mb-0.5">PB 更新日期</label>
               <input type="date" id="stu-form-pb-date" value="${escapeHtml(stu.pbUpdatedAt || '')}" class="w-full border border-blue-300 rounded-xl px-3 py-1.5 text-xs font-bold" />
             </div>
+            <div class="text-[10px] text-blue-800 pt-1">💡 亦可前往底部「PB紀錄」分頁按日期記錄及新增交叉開、二重跳等自訂花式 PB。</div>
           </div>
           <div>
             <label class="block font-bold text-slate-600 mb-1">所屬班別／分組（選填）</label>
@@ -5617,6 +6225,8 @@
       if (!form.name) return showToast('請輸入學生姓名', false, true);
       const newStu = { id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...form, siblingGroup: '', archived: false, archivedAt: null };
       state.students.push(newStu);
+      if (newStu.pbCycle30s !== '') upsertPbLogRecord(newStu.id, 'cycle_30s', newStu.pbUpdatedAt || getLocalTodayStr(), newStu.pbCycle30s, '');
+      if (newStu.pbCycle3m !== '') upsertPbLogRecord(newStu.id, 'cycle_3m', newStu.pbUpdatedAt || getLocalTodayStr(), newStu.pbCycle3m, '');
       persistState(); closeModal(); renderApp(); showToast(`已新增學生：${form.name}`);
     }
     function openEditStudentModal(studentId) {
@@ -5629,8 +6239,17 @@
       if (!stu) return;
       const form = collectStudentFormData();
       if (!form.name) return showToast('請輸入學生姓名', false, true);
+      const prev30 = normPbValue(stu.pbCycle30s);
+      const prev3m = normPbValue(stu.pbCycle3m);
       setUndoSnapshot({ type: 'student', studentId, student: deepClone(stu) });
       Object.assign(stu, form);
+      const syncDate = stu.pbUpdatedAt || getLocalTodayStr();
+      if (form.pbCycle30s !== '' && form.pbCycle30s !== prev30) {
+        upsertPbLogRecord(studentId, 'cycle_30s', syncDate, form.pbCycle30s, '');
+      }
+      if (form.pbCycle3m !== '' && form.pbCycle3m !== prev3m) {
+        upsertPbLogRecord(studentId, 'cycle_3m', syncDate, form.pbCycle3m, '');
+      }
       persistState(); closeModal(); renderApp(); showToast('學生資料已更新', true);
     }
     function confirmArchiveStudent(studentId) {
@@ -5662,6 +6281,9 @@
           delete ses.records[studentId];
         }
       });
+      if (Array.isArray(state.pbLogs)) {
+        state.pbLogs = state.pbLogs.filter(l => l && l.studentId !== studentId);
+      }
       delete uiState.weeklyParentOverrides[`stu_${studentId}`];
       persistState();
       closeModal();
@@ -5669,17 +6291,1041 @@
       showToast('已徹底刪除學生及其關聯紀錄');
     }
 
-    // 18. 主渲染循環
+    // 15.5 分頁：PB 紀錄與自訂花式動作（單車步 PB / 交叉開 / 二重跳 / 矩陣總覽表）
+    function normalizePbEvents(raw) {
+      const out = [];
+      const seen = new Set();
+      const src = Array.isArray(raw) ? raw : [];
+      src.forEach((ev, idx) => {
+        if (!ev || typeof ev !== 'object') return;
+        let id = String(ev.id || '').trim();
+        if (!/^[A-Za-z0-9_-]+$/.test(id)) id = `pb_ev_${Date.now().toString(36)}_${idx}`;
+        if (seen.has(id)) return;
+        const name = String(ev.name || '').trim();
+        if (!name) return;
+        seen.add(id);
+        const builtin = id === 'cycle_30s' || id === 'cycle_3m' || Boolean(ev.builtin);
+        out.push({
+          id,
+          name,
+          shortName: String(ev.shortName || name).trim().slice(0, 8),
+          unit: String(ev.unit || '下').trim().slice(0, 6) || '下',
+          category: ev.category === 'trick' ? 'trick' : 'speed',
+          builtin
+        });
+      });
+      DEFAULT_PB_EVENTS.forEach(def => {
+        if (!seen.has(def.id)) {
+          out.unshift(deepClone(def));
+          seen.add(def.id);
+        }
+      });
+      return out;
+    }
+    function getPbEvents() {
+      if (!state.settings) return deepClone(DEFAULT_PB_EVENTS);
+      if (!Array.isArray(state.settings.pbEvents) || state.settings.pbEvents.length === 0) {
+        state.settings.pbEvents = deepClone(DEFAULT_PB_EVENTS);
+      }
+      return normalizePbEvents(state.settings.pbEvents);
+    }
+    function getPbEventById(eventId) {
+      const events = getPbEvents();
+      return events.find(e => e.id === eventId) || events[0];
+    }
+    function normalizePbLogs(raw) {
+      if (!Array.isArray(raw)) return [];
+      const byKey = new Map();
+      raw.forEach((log, idx) => {
+        if (!log || typeof log !== 'object') return;
+        const studentId = String(log.studentId || '').trim();
+        const eventId = String(log.eventId || '').trim();
+        const value = normPbScore(log.value);
+        if (!studentId || !eventId || value === '') return;
+        const rawDate = String(log.date || '').trim();
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
+        const key = `${studentId}||${eventId}||${date}`;
+        const normalized = {
+          id: String(log.id || `pb_${Date.now().toString(36)}_${idx}`),
+          studentId,
+          eventId,
+          date,
+          value,
+          note: String(log.note || '').trim()
+        };
+        byKey.set(key, normalized);
+      });
+      return Array.from(byKey.values());
+    }
+    function normalizePbEventDates(raw) {
+      const out = {};
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+      Object.entries(raw).forEach(([eventId, arr]) => {
+        if (!Array.isArray(arr)) return;
+        const valid = Array.from(new Set(arr.map(d => String(d || '').trim()).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))));
+        if (valid.length > 0) out[eventId] = valid;
+      });
+      return out;
+    }
+    function migrateLegacyStudentPbToLogs() {
+      if (!Array.isArray(state.pbLogs)) state.pbLogs = [];
+      if (!state.pbEventDates || typeof state.pbEventDates !== 'object') state.pbEventDates = {};
+      state.students.forEach(stu => {
+        const pairs = [
+          { eventId: 'cycle_30s', val: normPbValue(stu.pbCycle30s) },
+          { eventId: 'cycle_3m', val: normPbValue(stu.pbCycle3m) }
+        ];
+        pairs.forEach(({ eventId, val }) => {
+          if (val === '') return;
+          const exists = state.pbLogs.some(l => l.studentId === stu.id && l.eventId === eventId);
+          if (!exists) {
+            const d = /^\d{4}-\d{2}-\d{2}$/.test(String(stu.pbUpdatedAt || '')) ? stu.pbUpdatedAt : '';
+            state.pbLogs.push({
+              id: `pb_mig_${eventId}_${stu.id}`,
+              studentId: stu.id,
+              eventId,
+              date: d,
+              value: val,
+              note: ''
+            });
+          }
+        });
+      });
+    }
+    function getPbDatesForEvent(eventId) {
+      const set = new Set();
+      const explicit = (state.pbEventDates && Array.isArray(state.pbEventDates[eventId])) ? state.pbEventDates[eventId] : [];
+      explicit.forEach(d => { if (/^\d{4}-\d{2}-\d{2}$/.test(d)) set.add(d); });
+      let hasLegacyEmpty = false;
+      (state.pbLogs || []).forEach(l => {
+        if (l.eventId !== eventId) return;
+        if (l.date && /^\d{4}-\d{2}-\d{2}$/.test(l.date)) set.add(l.date);
+        else hasLegacyEmpty = true;
+      });
+      const sorted = Array.from(set).sort((a, b) => b.localeCompare(a));
+      if (hasLegacyEmpty) sorted.push('');
+      return sorted;
+    }
+    function getPbLogEntry(studentId, eventId, dateStr) {
+      return (state.pbLogs || []).find(l => l.studentId === studentId && l.eventId === eventId && (l.date || '') === (dateStr || '')) || null;
+    }
+    function getStudentEventBest(studentId, eventId, excludeDate = null) {
+      const logs = (state.pbLogs || []).filter(l => {
+        if (l.studentId !== studentId || l.eventId !== eventId) return false;
+        if (excludeDate !== null && (l.date || '') === (excludeDate || '')) return false;
+        return true;
+      });
+      if (logs.length === 0) return null;
+      logs.sort((a, b) => (b.value - a.value) || (b.date || '').localeCompare(a.date || ''));
+      return logs[0];
+    }
+    function getPrevPbBeforeDate(studentId, eventId, dateStr) {
+      if (!dateStr) return null;
+      const earlier = (state.pbLogs || []).filter(l => {
+        if (l.studentId !== studentId || l.eventId !== eventId) return false;
+        if (!l.date) return true;
+        return l.date < dateStr;
+      });
+      if (earlier.length === 0) return null;
+      earlier.sort((a, b) => b.value - a.value);
+      return earlier[0];
+    }
+    function formatPbDateShort(dateStr) {
+      if (!dateStr) return '舊紀錄';
+      return `${formatShortDate(dateStr)}`;
+    }
+    function formatPbDateWithYearIfNeeded(dateStr) {
+      if (!dateStr) return '舊紀錄';
+      const curY = String(new Date().getFullYear());
+      return dateStr.startsWith(curY + '-') ? `${formatShortDate(dateStr)}(${getWeekdayLabel(dateStr)})` : `${dateStr.slice(2)}`;
+    }
+    function syncStudentLegacyPbFields(studentId) {
+      const stu = state.students.find(s => s.id === studentId);
+      if (!stu) return;
+      const b30 = getStudentEventBest(studentId, 'cycle_30s');
+      const b3m = getStudentEventBest(studentId, 'cycle_3m');
+      stu.pbCycle30s = b30 ? normPbValue(b30.value) : '';
+      stu.pbCycle3m = b3m ? normPbValue(b3m.value) : '';
+      const dates = [b30 && b30.date, b3m && b3m.date].filter(d => d && /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+      stu.pbUpdatedAt = dates.length > 0 ? dates[dates.length - 1] : '';
+    }
+    function upsertPbLogRecord(studentId, eventId, dateStr, valueRaw, noteStr = '') {
+      const val = normPbScore(valueRaw);
+      if (val === '') return null;
+      if (!Array.isArray(state.pbLogs)) state.pbLogs = [];
+      if (!state.pbEventDates || typeof state.pbEventDates !== 'object') state.pbEventDates = {};
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || '')) ? String(dateStr) : '';
+      const existing = state.pbLogs.find(l => l.studentId === studentId && l.eventId === eventId && (l.date || '') === date);
+      const prevBest = getStudentEventBest(studentId, eventId, date);
+      const isNewPb = prevBest === null ? val > 0 : val > prevBest.value;
+      if (existing) {
+        existing.value = val;
+        existing.note = String(noteStr || '').trim();
+      } else {
+        state.pbLogs.push({
+          id: `pb_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+          studentId,
+          eventId,
+          date,
+          value: val,
+          note: String(noteStr || '').trim()
+        });
+      }
+      if (date) {
+        if (!Array.isArray(state.pbEventDates[eventId])) state.pbEventDates[eventId] = [];
+        if (!state.pbEventDates[eventId].includes(date)) state.pbEventDates[eventId].push(date);
+      }
+      if (eventId === 'cycle_30s' || eventId === 'cycle_3m') {
+        syncStudentLegacyPbFields(studentId);
+      }
+      return { isNewPb, prevBest };
+    }
+    function deletePbLogRecord(studentId, eventId, dateStr) {
+      if (!Array.isArray(state.pbLogs)) return;
+      state.pbLogs = state.pbLogs.filter(l => !(l.studentId === studentId && l.eventId === eventId && (l.date || '') === (dateStr || '')));
+      if (eventId === 'cycle_30s' || eventId === 'cycle_3m') {
+        syncStudentLegacyPbFields(studentId);
+      }
+    }
+    function getPbScopedStudents() {
+      const q = String(uiState.pbSearchQuery || '').trim().toLowerCase();
+      const grp = uiState.pbGroupFilter || '';
+      return state.students.filter(stu => {
+        if (!uiState.pbIncludeArchived && stu.archived) return false;
+        if (q && !stu.name.toLowerCase().includes(q)) return false;
+        if (grp === '') return true;
+        const sg = getStudentGroups(stu);
+        if (grp === '__none__') return sg.length === 0;
+        return sg.includes(grp);
+      }).sort((a, b) => a.name.localeCompare(b.name, 'zh-HK'));
+    }
+    function renderPbDateMatrixHtml(eventObj, students) {
+      const dates = getPbDatesForEvent(eventObj.id);
+      window._pbDateList = dates;
+      window._pbVisibleStudents = students;
+      if (students.length === 0) {
+        return '<div class="text-xs text-slate-400 text-center py-8 bg-white rounded-2xl border border-slate-200">沒有符合條件的學生</div>';
+      }
+      if (dates.length === 0) {
+        const recentDates = Array.from(new Set(state.sessions.map(s => s.date).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)))).sort((a, b) => b.localeCompare(a)).slice(0, 5);
+        return `
+          <div class="bg-white rounded-3xl p-6 text-center border border-slate-200 shadow-sm space-y-3">
+            <h3 class="font-black text-base text-slate-900">「${escapeHtml(eventObj.name)}」暫未有測驗日期</h3>
+            <p class="text-xs text-slate-500">新增測驗日後，就會出現好似出席總覽表一樣嘅格子，點格子即可快速登記每位學生成績！</p>
+            <button onclick="openAddPbDateModal('${eventObj.id}')" class="w-full max-w-xs mx-auto bg-orange-600 text-white font-black text-xs py-3 rounded-2xl shadow-md">＋ 新增第一個測驗日</button>
+            ${recentDates.length > 0 ? `
+              <div class="pt-2 border-t border-slate-100 space-y-1.5">
+                <div class="text-[10px] font-bold text-slate-500">或一按帶入最近上堂日期：</div>
+                <div class="flex flex-wrap justify-center gap-1.5">
+                  ${recentDates.map(d => `<button onclick="quickAddPbDate('${eventObj.id}', '${d}')" class="px-2.5 py-1.5 rounded-xl bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-bold">${formatShortDate(d)}(${getWeekdayLabel(d)})</button>`).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+      const thDates = dates.map((d, dIdx) => `
+        <th class="px-1.5 py-2 text-center border-b border-slate-200 min-w-[62px]">
+          <button type="button" onclick="openPbDateHeaderModal('${eventObj.id}', ${dIdx})" class="w-full px-1 py-1 rounded-lg hover:bg-slate-200 transition">
+            <div class="text-[10px] font-black text-slate-800 whitespace-nowrap">${escapeHtml(d ? formatShortDate(d) : '舊紀錄')}</div>
+            <div class="text-[9px] text-slate-400 whitespace-nowrap">${d ? `(${getWeekdayLabel(d)})` : '無日期'}</div>
+          </button>
+        </th>
+      `).join('');
+      const rows = students.map((stu, sIdx) => {
+        const best = getStudentEventBest(stu.id, eventObj.id);
+        const tds = dates.map((d, dIdx) => {
+          const entry = getPbLogEntry(stu.id, eventObj.id, d);
+          if (!entry) {
+            return `<td class="px-1 py-1.5 text-center border-b border-slate-100"><button type="button" onclick="openPbCellModalByIdx(${sIdx}, '${eventObj.id}', ${dIdx})" class="w-full min-h-[34px] rounded-lg text-slate-300 hover:bg-slate-100 text-xs font-bold transition">-</button></td>`;
+          }
+          const isBest = best && entry.value === best.value && best.value > 0;
+          const prev = d ? getPrevPbBeforeDate(stu.id, eventObj.id, d) : null;
+          const delta = (prev && entry.value > prev.value) ? Math.round((entry.value - prev.value) * 100) / 100 : 0;
+          const cellCls = isBest
+            ? 'bg-amber-100 text-amber-800 border border-amber-200'
+            : delta > 0
+              ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+              : 'bg-slate-100 text-slate-800 border border-slate-200';
+          return `
+            <td class="px-1 py-1.5 text-center border-b border-slate-100">
+              <button type="button" onclick="openPbCellModalByIdx(${sIdx}, '${eventObj.id}', ${dIdx})" class="w-full min-h-[34px] px-1.5 py-1 rounded-lg ${cellCls} flex flex-col items-center justify-center leading-tight transition">
+                <span class="text-xs font-black whitespace-nowrap">${escapeHtml(entry.value)}${isBest ? '★' : ''}</span>
+                ${delta > 0 ? `<span class="text-[9px] font-bold text-emerald-700">+${delta}</span>` : (entry.note ? '<span class="text-[8px] font-bold opacity-75">註</span>' : '')}
+              </button>
+            </td>
+          `;
+        }).join('');
+        return `
+          <tr>
+            <td class="sticky left-0 z-10 bg-white sticky-col-shadow px-2.5 py-2 border-b border-slate-100 font-bold text-xs text-slate-900 whitespace-nowrap">
+              ${escapeHtml(stu.name)}${stu.archived ? '<span class="ml-1 text-[9px] text-slate-400">封</span>' : ''}
+            </td>
+            <td class="px-2 py-2 border-b border-slate-100 text-center whitespace-nowrap bg-blue-50">
+              ${best
+                ? `<div class="text-xs font-black text-blue-800">${escapeHtml(best.value)}<span class="text-[10px] font-bold ml-0.5">${escapeHtml(eventObj.unit)}</span></div><div class="text-[9px] text-slate-500">${escapeHtml(formatPbDateShort(best.date))}</div>`
+                : '<span class="text-[11px] text-slate-300">-</span>'}
+            </td>
+            ${tds}
+          </tr>
+        `;
+      }).join('');
+      return `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between text-[10px] text-slate-500 px-1">
+            <span>★ 代表歷來最佳 PB · +N 代表高於較早紀錄</span>
+            <span>點日期標題可單日快錄</span>
+          </div>
+          <div class="overflow-x-auto no-scrollbar rounded-2xl border border-slate-200 bg-white">
+            <table class="w-full border-collapse text-left">
+              <thead class="bg-slate-50">
+                <tr>
+                  <th class="sticky left-0 z-10 bg-slate-50 sticky-col-shadow px-2.5 py-2 border-b border-slate-200 text-[10px] font-black text-slate-600 whitespace-nowrap">學生姓名</th>
+                  <th class="px-2 py-2 border-b border-slate-200 text-center text-[10px] font-black text-blue-800 bg-blue-50 whitespace-nowrap min-w-[68px]">歷來 PB</th>
+                  ${thDates}
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+    function renderPbAllEventsMatrixHtml(events, students) {
+      window._pbVisibleStudents = students;
+      if (students.length === 0) {
+        return '<div class="text-xs text-slate-400 text-center py-8 bg-white rounded-2xl border border-slate-200">沒有符合條件的學生</div>';
+      }
+      const thEvents = events.map((ev, eIdx) => `
+        <th class="px-2 py-2 text-center border-b border-slate-200 min-w-[78px]">
+          <button type="button" onclick="selectPbEventByIdx(${eIdx}); uiState.pbViewMode='dates'; renderApp();" class="w-full px-1 py-0.5 rounded-lg hover:bg-slate-200 transition">
+            <div class="text-[10px] font-black ${ev.category === 'trick' ? 'text-purple-700' : 'text-blue-800'} whitespace-nowrap">${escapeHtml(ev.shortName || ev.name)}</div>
+            <div class="text-[9px] text-slate-400 whitespace-nowrap">${ev.category === 'trick' ? '花式' : '速度'} · ${escapeHtml(ev.unit)}</div>
+          </button>
+        </th>
+      `).join('');
+      const rows = students.map((stu, sIdx) => {
+        const tds = events.map((ev, eIdx) => {
+          const best = getStudentEventBest(stu.id, ev.id);
+          return `
+            <td class="px-1.5 py-1.5 text-center border-b border-slate-100">
+              <button type="button" onclick="openPbQuickNewForEvent(${sIdx}, ${eIdx})" class="w-full min-h-[38px] px-1.5 py-1 rounded-lg border transition flex flex-col items-center justify-center leading-tight ${
+                best
+                  ? (ev.category === 'trick' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-blue-50 text-blue-800 border-blue-200')
+                  : 'border-slate-100 text-slate-300 hover:bg-slate-100'
+              }">
+                ${best
+                  ? `<span class="text-xs font-black whitespace-nowrap">${escapeHtml(best.value)}</span><span class="text-[9px] opacity-75 whitespace-nowrap">${escapeHtml(formatPbDateShort(best.date))}</span>`
+                  : '<span class="text-xs font-bold">-</span>'}
+              </button>
+            </td>
+          `;
+        }).join('');
+        return `
+          <tr>
+            <td class="sticky left-0 z-10 bg-white sticky-col-shadow px-2.5 py-2 border-b border-slate-100 font-bold text-xs text-slate-900 whitespace-nowrap">
+              ${escapeHtml(stu.name)}${stu.archived ? '<span class="ml-1 text-[9px] text-slate-400">封</span>' : ''}
+            </td>
+            ${tds}
+          </tr>
+        `;
+      }).join('');
+      return `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between text-[10px] text-slate-500 px-1">
+            <span>點項目標題可切換日期紀錄表</span>
+            <span>點格子可新增今日成績</span>
+          </div>
+          <div class="overflow-x-auto no-scrollbar rounded-2xl border border-slate-200 bg-white">
+            <table class="w-full border-collapse text-left">
+              <thead class="bg-slate-50">
+                <tr>
+                  <th class="sticky left-0 z-10 bg-slate-50 sticky-col-shadow px-2.5 py-2 border-b border-slate-200 text-[10px] font-black text-slate-600 whitespace-nowrap">學生姓名</th>
+                  ${thEvents}
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+    function renderPbTab() {
+      if (state.students.length === 0) return `<div class="animate-fade-in">${renderPrivacyWelcomeCard()}</div>`;
+      const events = getPbEvents();
+      window._pbEventList = events;
+      if (!events.some(e => e.id === uiState.pbSelectedEventId)) {
+        uiState.pbSelectedEventId = events[0].id;
+      }
+      const activeEvent = events.find(e => e.id === uiState.pbSelectedEventId) || events[0];
+      const students = getPbScopedStudents();
+      const allGroups = getAllDefinedGroups();
+      window._pbGroupOptions = allGroups;
+      const dates = getPbDatesForEvent(activeEvent.id);
+      const customEventCount = events.filter(e => !e.builtin).length;
+      const totalLogs = (state.pbLogs || []).length;
+      const eventPillsHtml = events.map((ev, idx) => {
+        const isSel = ev.id === activeEvent.id;
+        const count = (state.pbLogs || []).filter(l => l.eventId === ev.id).length;
+        return `
+          <button type="button" onclick="selectPbEventByIdx(${idx})"
+            class="shrink-0 px-3 py-2 rounded-xl text-xs font-extrabold border transition whitespace-nowrap ${
+              isSel
+                ? (ev.category === 'trick' ? 'bg-purple-600 text-white border-purple-600 shadow-sm' : 'bg-blue-600 text-white border-blue-600 shadow-sm')
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+            }">
+            ${escapeHtml(ev.shortName || ev.name)}${count > 0 ? `<span class="ml-1 text-[10px] opacity-80">(${count})</span>` : ''}
+          </button>
+        `;
+      }).join('');
+      const matrixHtml = uiState.pbViewMode === 'all'
+        ? renderPbAllEventsMatrixHtml(events, students)
+        : renderPbDateMatrixHtml(activeEvent, students);
+      return `
+        <div class="animate-fade-in space-y-3">
+          <div class="bg-gradient-to-br from-slate-900 to-blue-950 text-white rounded-3xl p-4 shadow-lg space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-[10px] font-bold text-amber-300 uppercase tracking-wider">PB 紀錄與花式追蹤</div>
+                <h2 class="text-base font-black text-white mt-0.5">${events.length} 個項目 · ${totalLogs} 筆紀錄</h2>
+                <p class="text-[11px] text-slate-300 mt-0.5">單車步及花式動作${customEventCount ? `（已加 ${customEventCount} 項）` : ''}，點格子即記</p>
+              </div>
+              <button onclick="exportPbCSV()" class="shrink-0 text-[11px] font-bold bg-white/10 hover:bg-white/20 text-white px-2.5 py-1.5 rounded-lg">匯出 CSV</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 bg-white/10 p-1 rounded-2xl text-xs font-bold">
+              <button onclick="uiState.pbViewMode='dates'; renderApp();" class="py-2 rounded-xl transition ${uiState.pbViewMode === 'dates' ? 'bg-orange-500 text-white shadow-sm' : 'text-slate-300'}">📅 日期紀錄表</button>
+              <button onclick="uiState.pbViewMode='all'; renderApp();" class="py-2 rounded-xl transition ${uiState.pbViewMode === 'all' ? 'bg-orange-500 text-white shadow-sm' : 'text-slate-300'}">🏆 全部項目 PB</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="openManagePbEventsModal()" class="py-2.5 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black">＋ 自訂花式 PB</button>
+              <button onclick="openAddPbDateModal('${activeEvent.id}')" class="py-2.5 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 text-xs font-black">＋ 新增測驗日</button>
+            </div>
+          </div>
+
+          ${uiState.pbViewMode === 'dates' ? `
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              ${eventPillsHtml}
+              <button type="button" onclick="openManagePbEventsModal()" class="shrink-0 px-2.5 py-2 rounded-xl text-[11px] font-bold border border-dashed border-slate-300 text-slate-500 bg-white whitespace-nowrap">⚙️ 管理項目</button>
+            </div>
+          ` : ''}
+
+          <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm space-y-2.5">
+            <div class="relative">
+              <input id="pb-search-input" type="text" value="${escapeHtml(uiState.pbSearchQuery)}" oninput="handlePbSearchChange(this.value)"
+                placeholder="搜尋學生姓名..."
+                class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-3 pr-8 py-2 text-xs font-medium focus:outline-none focus:border-orange-500 transition" />
+              <button id="pb-search-clear" onclick="clearPbSearchInput()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold ${uiState.pbSearchQuery ? '' : 'hidden'}">✕</button>
+            </div>
+            ${allGroups.length > 0 ? `
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                <button onclick="uiState.pbGroupFilter=''; renderApp();" class="shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold border whitespace-nowrap ${uiState.pbGroupFilter === '' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}">所有班別</button>
+                ${allGroups.map((g, i) => `<button onclick="setPbGroupFilterByIdx(${i})" class="shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold border whitespace-nowrap ${uiState.pbGroupFilter === g ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-600 border-slate-200'}">${escapeHtml(g)}</button>`).join('')}
+                <button onclick="uiState.pbGroupFilter='__none__'; renderApp();" class="shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold border whitespace-nowrap ${uiState.pbGroupFilter === '__none__' ? 'bg-slate-600 text-white border-slate-600' : 'bg-white text-slate-500 border-slate-200'}">未分組</button>
+              </div>
+            ` : ''}
+            <div class="flex items-center justify-between gap-2 text-xs pt-1 border-t border-slate-100">
+              <label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer">
+                <input type="checkbox" ${uiState.pbIncludeArchived ? 'checked' : ''} onchange="uiState.pbIncludeArchived=this.checked; renderApp();" class="accent-orange-600" />
+                <span>含已封存學生</span>
+              </label>
+              ${uiState.pbViewMode === 'dates' && dates.length > 0
+                ? `<button onclick="openPbBatchModal('${activeEvent.id}', '${dates[0]}')" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-extrabold">📝 單日快錄 (${escapeHtml(formatPbDateShort(dates[0]))})</button>`
+                : `<span class="text-[10px] font-bold text-slate-400">${uiState.pbViewMode === 'all' ? `共 ${events.length} 項 · 點格子即記` : `${escapeHtml(activeEvent.name)} · 單位：${escapeHtml(activeEvent.unit)}`}</span>`}
+            </div>
+          </div>
+
+          <div id="pb-matrix-container">${matrixHtml}</div>
+        </div>
+      `;
+    }
+    function selectPbEventByIdx(idx) {
+      const ev = (window._pbEventList || getPbEvents())[idx];
+      if (!ev) return;
+      uiState.pbSelectedEventId = ev.id;
+      renderApp();
+    }
+    function setPbGroupFilterByIdx(idx) {
+      const g = (window._pbGroupOptions || [])[idx];
+      if (g !== undefined) { uiState.pbGroupFilter = g; renderApp(); }
+    }
+    function handlePbSearchChange(val) {
+      uiState.pbSearchQuery = String(val || '');
+      const clearBtn = document.getElementById('pb-search-clear');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !uiState.pbSearchQuery);
+      const box = document.getElementById('pb-matrix-container');
+      if (box) {
+        const events = getPbEvents();
+        const activeEvent = events.find(e => e.id === uiState.pbSelectedEventId) || events[0];
+        const students = getPbScopedStudents();
+        box.innerHTML = uiState.pbViewMode === 'all'
+          ? renderPbAllEventsMatrixHtml(events, students)
+          : renderPbDateMatrixHtml(activeEvent, students);
+      }
+    }
+    function clearPbSearchInput() {
+      uiState.pbSearchQuery = '';
+      const inp = document.getElementById('pb-search-input');
+      if (inp) { inp.value = ''; inp.focus(); }
+      handlePbSearchChange('');
+    }
+    function openPbQuickNewForEvent(stuIdx, evIdx) {
+      const stu = (window._pbVisibleStudents || [])[stuIdx];
+      const ev = (window._pbEventList || getPbEvents())[evIdx];
+      if (!stu || !ev) return;
+      uiState.pbSelectedEventId = ev.id;
+      openPbCellModal(stu.id, ev.id, getLocalTodayStr(), stuIdx);
+    }
+    function openPbCellModalByIdx(stuIdx, eventId, dateIdx) {
+      const stu = (window._pbVisibleStudents || [])[stuIdx];
+      const dateStr = (window._pbDateList || [])[dateIdx] ?? '';
+      if (!stu) return;
+      openPbCellModal(stu.id, eventId, dateStr, stuIdx);
+    }
+    function openPbCellModal(studentId, eventId, dateStr, studentOrderIdx = -1) {
+      const stu = state.students.find(s => s.id === studentId);
+      const ev = getPbEventById(eventId);
+      if (!stu || !ev) return;
+      const entry = getPbLogEntry(studentId, eventId, dateStr);
+      const otherBest = getStudentEventBest(studentId, eventId, dateStr);
+      const hasNext = studentOrderIdx >= 0 && window._pbVisibleStudents && studentOrderIdx < window._pbVisibleStudents.length - 1;
+      window._pbCellCtx = { studentId, eventId, origDate: dateStr, studentOrderIdx };
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-base font-black text-slate-900">${escapeHtml(stu.name)} · ${escapeHtml(ev.name)}</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">${otherBest ? `其他日期最佳：${escapeHtml(otherBest.value)}${escapeHtml(ev.unit)} (${escapeHtml(formatPbDateShort(otherBest.date))})` : '暫無其他日期紀錄'}</p>
+          </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
+        </div>
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">測驗日期${dateStr === '' ? '（目前為無日期舊紀錄，可補填）' : ''}</label>
+            <input type="date" id="pb-cell-date" value="${escapeHtml(dateStr)}" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">成績（單位：${escapeHtml(ev.unit)}）</label>
+            <input type="number" min="0" step="any" inputmode="decimal" id="pb-cell-value" value="${entry ? escapeHtml(entry.value) : ''}" placeholder="輸入數值"
+              oninput="updatePbCellPreview()" onkeydown="if(event.key==='Enter') savePbCellModal(false);"
+              class="w-full border border-slate-300 rounded-xl px-4 py-3 text-center text-2xl font-black" />
+            <div class="grid grid-cols-5 gap-1.5 mt-2">
+              ${[-5, -1, 1, 5, 10].map(step => `<button type="button" onclick="stepPbCellValue(${step})" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs">${step > 0 ? '+' + step : step}</button>`).join('')}
+            </div>
+            <div id="pb-cell-status" class="mt-2 min-h-[1.25rem] text-center font-extrabold text-[11px]"></div>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">備註（選填）</label>
+            <input type="text" id="pb-cell-note" value="${entry ? escapeHtml(entry.note || '') : ''}" placeholder="例如：零失誤、斷繩 1 次" class="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-medium" />
+          </div>
+          <div class="space-y-2 pt-1">
+            ${hasNext ? `<button onclick="savePbCellModal(true)" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-black py-3 rounded-2xl text-xs shadow-md">儲存並跳至下一位（${escapeHtml(window._pbVisibleStudents[studentOrderIdx + 1].name)}）→</button>` : ''}
+            <div class="grid grid-cols-${entry ? '3' : '2'} gap-2">
+              ${entry ? `<button onclick="deletePbCellModal()" class="py-2.5 rounded-2xl bg-rose-50 text-rose-600 font-bold text-xs">刪除</button>` : ''}
+              <button onclick="closeModal()" class="py-2.5 rounded-2xl bg-slate-100 text-slate-700 font-bold text-xs">取消</button>
+              <button onclick="savePbCellModal(false)" class="py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs">儲存</button>
+            </div>
+          </div>
+        </div>
+      `);
+      updatePbCellPreview();
+      setTimeout(() => {
+        const inp = document.getElementById('pb-cell-value');
+        if (inp) { inp.focus(); inp.select(); }
+      }, 60);
+    }
+    function stepPbCellValue(delta) {
+      const inp = document.getElementById('pb-cell-value');
+      if (!inp) return;
+      const cur = inp.value === '' ? 0 : (Number(inp.value) || 0);
+      inp.value = Math.max(0, Math.round((cur + delta) * 100) / 100);
+      updatePbCellPreview();
+    }
+    function updatePbCellPreview() {
+      const ctx = window._pbCellCtx;
+      const statusEl = document.getElementById('pb-cell-status');
+      const valInp = document.getElementById('pb-cell-value');
+      if (!ctx || !statusEl || !valInp) return;
+      const val = normPbScore(valInp.value);
+      if (val === '') { statusEl.textContent = ''; return; }
+      const ev = getPbEventById(ctx.eventId);
+      const otherBest = getStudentEventBest(ctx.studentId, ctx.eventId, ctx.origDate);
+      if (!otherBest) {
+        statusEl.className = 'mt-2 min-h-[1.25rem] text-center font-extrabold text-[11px] text-emerald-700';
+        statusEl.textContent = `首次紀錄：${val} ${ev.unit}`;
+      } else if (val > otherBest.value) {
+        const diff = Math.round((val - otherBest.value) * 100) / 100;
+        statusEl.className = 'mt-2 min-h-[1.25rem] text-center font-extrabold text-[11px] text-amber-700';
+        statusEl.textContent = `🎉 刷新個人 PB！（+${diff} ${ev.unit}）`;
+      } else if (val === otherBest.value) {
+        statusEl.className = 'mt-2 min-h-[1.25rem] text-center font-extrabold text-[11px] text-blue-700';
+        statusEl.textContent = '＝ 平個人最佳紀錄';
+      } else {
+        const diff = Math.round((otherBest.value - val) * 100) / 100;
+        statusEl.className = 'mt-2 min-h-[1.25rem] text-center font-bold text-[11px] text-slate-500';
+        statusEl.textContent = `距離 PB 差 ${diff} ${ev.unit}`;
+      }
+    }
+    function savePbCellModal(goNext) {
+      const ctx = window._pbCellCtx;
+      if (!ctx) return closeModal();
+      const val = normPbScore(document.getElementById('pb-cell-value')?.value);
+      if (val === '') return showToast('請輸入有效數值', false, true);
+      const rawDate = (document.getElementById('pb-cell-date')?.value || '').trim();
+      const nextDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
+      const note = (document.getElementById('pb-cell-note')?.value || '').trim();
+      if (nextDate !== ctx.origDate) {
+        deletePbLogRecord(ctx.studentId, ctx.eventId, ctx.origDate);
+      }
+      const res = upsertPbLogRecord(ctx.studentId, ctx.eventId, nextDate, val, note);
+      persistState();
+      const stu = state.students.find(s => s.id === ctx.studentId);
+      const ev = getPbEventById(ctx.eventId);
+      if (goNext && ctx.studentOrderIdx >= 0 && window._pbVisibleStudents && ctx.studentOrderIdx < window._pbVisibleStudents.length - 1) {
+        const nextIdx = ctx.studentOrderIdx + 1;
+        const nextStu = window._pbVisibleStudents[nextIdx];
+        renderApp();
+        openPbCellModal(nextStu.id, ctx.eventId, nextDate, nextIdx);
+        showToast(res && res.isNewPb ? `🎉 ${stu ? stu.name : ''} 新 PB：${val}${ev.unit}！` : `已儲存 ${stu ? stu.name : ''}：${val}${ev.unit}`);
+      } else {
+        closeModal();
+        renderApp();
+        showToast(res && res.isNewPb ? `🎉 ${stu ? stu.name : ''} 刷新 PB：${val}${ev.unit}！` : `已儲存 ${ev.shortName || ev.name} 成績`);
+      }
+    }
+    function deletePbCellModal() {
+      const ctx = window._pbCellCtx;
+      if (!ctx) return closeModal();
+      deletePbLogRecord(ctx.studentId, ctx.eventId, ctx.origDate);
+      persistState();
+      closeModal();
+      renderApp();
+      showToast('已刪除此筆 PB 紀錄');
+    }
+    function openAddPbDateModal(eventId) {
+      const ev = getPbEventById(eventId);
+      const today = getLocalTodayStr();
+      const recentDates = Array.from(new Set(state.sessions.map(s => s.date).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)))).sort((a, b) => b.localeCompare(a)).slice(0, 6);
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-base font-black text-slate-900">新增測驗日期</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">目前項目：${escapeHtml(ev.name)} (${escapeHtml(ev.unit)})</p>
+          </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
+        </div>
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">選擇測驗日期</label>
+            <input type="date" id="pb-new-date-input" value="${today}" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold" />
+          </div>
+          ${recentDates.length > 0 ? `
+            <div>
+              <div class="font-bold text-slate-500 mb-1.5">快速點選最近上堂日期：</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${recentDates.map(d => `<button type="button" onclick="document.getElementById('pb-new-date-input').value='${d}';" class="px-2.5 py-1.5 rounded-xl bg-blue-50 text-blue-800 border border-blue-200 font-bold text-[11px]">${formatShortDate(d)}(${getWeekdayLabel(d)})</button>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+            <input type="checkbox" id="pb-new-date-all" class="w-4 h-4 accent-orange-600" />
+            <span class="font-bold text-slate-700">同時加到所有 PB 項目</span>
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="saveNewPbDate('${ev.id}', false)" class="py-3 rounded-2xl bg-slate-900 text-white font-black text-xs">建立日期欄</button>
+            <button onclick="saveNewPbDate('${ev.id}', true)" class="py-3 rounded-2xl bg-orange-600 text-white font-black text-xs">建立並單日快錄</button>
+          </div>
+        </div>
+      `);
+    }
+    function quickAddPbDate(eventId, dateStr) {
+      if (!state.pbEventDates || typeof state.pbEventDates !== 'object') state.pbEventDates = {};
+      if (!Array.isArray(state.pbEventDates[eventId])) state.pbEventDates[eventId] = [];
+      if (!state.pbEventDates[eventId].includes(dateStr)) state.pbEventDates[eventId].push(dateStr);
+      persistState();
+      renderApp();
+      showToast(`已新增測驗日 ${formatShortDate(dateStr)}`);
+    }
+    function saveNewPbDate(eventId, openBatchAfter) {
+      const dateStr = (document.getElementById('pb-new-date-input')?.value || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return showToast('請選擇有效日期', false, true);
+      const addAll = Boolean(document.getElementById('pb-new-date-all')?.checked);
+      if (!state.pbEventDates || typeof state.pbEventDates !== 'object') state.pbEventDates = {};
+      const targets = addAll ? getPbEvents().map(e => e.id) : [eventId];
+      targets.forEach(eid => {
+        if (!Array.isArray(state.pbEventDates[eid])) state.pbEventDates[eid] = [];
+        if (!state.pbEventDates[eid].includes(dateStr)) state.pbEventDates[eid].push(dateStr);
+      });
+      uiState.pbViewMode = 'dates';
+      uiState.pbSelectedEventId = eventId;
+      persistState();
+      if (openBatchAfter) {
+        renderApp();
+        openPbBatchModal(eventId, dateStr);
+      } else {
+        closeModal();
+        renderApp();
+        showToast(`已新增測驗日 ${formatShortDate(dateStr)}${addAll ? '（所有項目）' : ''}`);
+      }
+    }
+    function openPbDateHeaderModal(eventId, dateIdx) {
+      const dateStr = (window._pbDateList || [])[dateIdx] ?? '';
+      const ev = getPbEventById(eventId);
+      const count = (state.pbLogs || []).filter(l => l.eventId === eventId && (l.date || '') === dateStr).length;
+      const dateLabel = dateStr ? `${dateStr}(${getWeekdayLabel(dateStr)})` : '無日期舊紀錄';
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-base font-black text-slate-900">${escapeHtml(ev.name)} · ${escapeHtml(dateLabel)}</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">已有 ${count} 位學生紀錄</p>
+          </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
+        </div>
+        <div class="space-y-2.5 text-xs">
+          <button onclick="openPbBatchModal('${ev.id}', '${dateStr}')" class="w-full py-3 rounded-2xl bg-orange-600 text-white font-black text-xs">📝 單日快錄（批量輸入當日全部學生）</button>
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+            <label class="block font-bold text-slate-600">${dateStr ? '更改此測驗日日期' : '為舊紀錄補填統一日期'}</label>
+            <input type="date" id="pb-rename-date-input" value="${escapeHtml(dateStr || getLocalTodayStr())}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold" />
+            <button onclick="renamePbDate('${ev.id}', '${dateStr}')" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold">確認更新日期</button>
+          </div>
+          <button onclick="confirmDeletePbDate('${ev.id}', '${dateStr}', ${count})" class="w-full py-2.5 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 font-bold">刪除此測驗日${count > 0 ? `（連同 ${count} 筆成績）` : ''}</button>
+        </div>
+      `);
+    }
+    function renamePbDate(eventId, oldDate) {
+      const newDate = (document.getElementById('pb-rename-date-input')?.value || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) return showToast('請選擇有效日期', false, true);
+      if (newDate === oldDate) return closeModal();
+      const map = new Map();
+      (state.pbLogs || []).forEach(l => {
+        const nextDate = (l.eventId === eventId && (l.date || '') === oldDate) ? newDate : (l.date || '');
+        const key = `${l.studentId}||${l.eventId}||${nextDate}`;
+        map.set(key, { ...l, date: nextDate });
+      });
+      state.pbLogs = Array.from(map.values());
+      if (!state.pbEventDates || typeof state.pbEventDates !== 'object') state.pbEventDates = {};
+      const list = Array.isArray(state.pbEventDates[eventId]) ? state.pbEventDates[eventId].filter(d => d !== oldDate) : [];
+      if (!list.includes(newDate)) list.push(newDate);
+      state.pbEventDates[eventId] = list;
+      if (eventId === 'cycle_30s' || eventId === 'cycle_3m') {
+        state.students.forEach(s => syncStudentLegacyPbFields(s.id));
+      }
+      persistState();
+      closeModal();
+      renderApp();
+      showToast(`已更新測驗日期至 ${formatShortDate(newDate)}`);
+    }
+    function confirmDeletePbDate(eventId, dateStr, count) {
+      const ev = getPbEventById(eventId);
+      openModal(`
+        <div class="text-center py-2">
+          <h3 class="text-base font-black text-rose-600">確定刪除此測驗日？</h3>
+          <p class="text-xs text-slate-500 mt-1.5 mb-5">${escapeHtml(ev.name)} · ${escapeHtml(dateStr || '無日期舊紀錄')}${count > 0 ? `（將會移除 ${count} 筆成績紀錄）` : ''}</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="closeModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">取消</button>
+            <button onclick="deletePbDate('${ev.id}', '${dateStr}')" class="py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs">確認刪除</button>
+          </div>
+        </div>
+      `);
+    }
+    function deletePbDate(eventId, dateStr) {
+      if (state.pbEventDates && Array.isArray(state.pbEventDates[eventId])) {
+        state.pbEventDates[eventId] = state.pbEventDates[eventId].filter(d => d !== dateStr);
+      }
+      if (Array.isArray(state.pbLogs)) {
+        state.pbLogs = state.pbLogs.filter(l => !(l.eventId === eventId && (l.date || '') === dateStr));
+      }
+      if (eventId === 'cycle_30s' || eventId === 'cycle_3m') {
+        state.students.forEach(s => syncStudentLegacyPbFields(s.id));
+      }
+      persistState();
+      closeModal();
+      renderApp();
+      showToast('已刪除測驗日');
+    }
+    function openPbBatchModal(eventId, dateStr) {
+      const ev = getPbEventById(eventId);
+      const students = getPbScopedStudents();
+      window._pbBatchCtx = { eventId, dateStr, students };
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-base font-black text-slate-900">單日快錄 · ${escapeHtml(ev.name)}</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(dateStr || '無日期舊紀錄')} · 單位：${escapeHtml(ev.unit)}（留空不改動）</p>
+          </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
+        </div>
+        <div class="space-y-2 max-h-[55vh] overflow-y-auto pr-0.5 mb-3">
+          ${students.map((stu, idx) => {
+            const entry = getPbLogEntry(stu.id, eventId, dateStr);
+            const otherBest = getStudentEventBest(stu.id, eventId, dateStr);
+            return `
+              <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+                <div class="min-w-0">
+                  <div class="font-bold text-xs text-slate-900 truncate">${escapeHtml(stu.name)}</div>
+                  <div class="text-[10px] text-slate-500">${otherBest ? `PB: ${escapeHtml(otherBest.value)}${escapeHtml(ev.unit)}` : '未有 PB'}</div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="stepPbBatchInput(${idx}, -1)" class="w-7 h-9 rounded-lg bg-white border border-slate-200 font-black text-xs">−</button>
+                  <input type="number" min="0" step="any" inputmode="decimal" id="pb-batch-inp-${idx}" value="${entry ? escapeHtml(entry.value) : ''}" placeholder="-"
+                    class="w-16 h-9 border border-slate-300 rounded-lg text-center text-sm font-black" />
+                  <button type="button" onclick="stepPbBatchInput(${idx}, 1)" class="w-7 h-9 rounded-lg bg-white border border-slate-200 font-black text-xs">+</button>
+                </div>
+              </div>
+            `;
+          }).join('') || '<div class="text-center py-6 text-xs text-slate-400">沒有符合條件的學生</div>'}
+        </div>
+        <button onclick="savePbBatchModal()" class="w-full bg-orange-600 text-white font-black py-3 rounded-2xl text-xs shadow-md">一次過儲存全部成績</button>
+      `);
+    }
+    function stepPbBatchInput(idx, delta) {
+      const inp = document.getElementById(`pb-batch-inp-${idx}`);
+      if (!inp) return;
+      const cur = inp.value === '' ? 0 : (Number(inp.value) || 0);
+      inp.value = Math.max(0, Math.round((cur + delta) * 100) / 100);
+    }
+    function savePbBatchModal() {
+      const ctx = window._pbBatchCtx;
+      if (!ctx) return closeModal();
+      let saved = 0, broken = 0;
+      ctx.students.forEach((stu, idx) => {
+        const inp = document.getElementById(`pb-batch-inp-${idx}`);
+        if (!inp || inp.value.trim() === '') return;
+        const val = normPbScore(inp.value);
+        if (val === '') return;
+        const existing = getPbLogEntry(stu.id, ctx.eventId, ctx.dateStr);
+        const res = upsertPbLogRecord(stu.id, ctx.eventId, ctx.dateStr, val, existing ? existing.note : '');
+        if (res) { saved++; if (res.isNewPb) broken++; }
+      });
+      persistState();
+      closeModal();
+      renderApp();
+      showToast(saved > 0 ? `已儲存 ${saved} 筆成績${broken > 0 ? `（🎉 ${broken} 位破 PB！）` : ''}` : '未有填寫新成績');
+    }
+    function openManagePbEventsModal(editEventId = '') {
+      const events = getPbEvents();
+      window._pbManageEvents = events;
+      const editingEv = editEventId ? events.find(e => e.id === editEventId) : null;
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-black text-slate-900">管理 PB 項目 / 自訂花式</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold">✕</button>
+        </div>
+        <div class="space-y-3 text-xs">
+          <div class="space-y-1.5 max-h-48 overflow-y-auto">
+            ${events.map((ev, idx) => {
+              const cnt = (state.pbLogs || []).filter(l => l.eventId === ev.id).length;
+              return `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${ev.category === 'trick' ? 'border-purple-200 bg-purple-50/50' : 'border-blue-200 bg-blue-50/70'}">
+                  <div class="min-w-0">
+                    <div class="font-bold text-slate-900 truncate">${escapeHtml(ev.name)} <span class="text-[10px] text-slate-500">(${escapeHtml(ev.unit)})</span></div>
+                    <div class="text-[10px] text-slate-500">${ev.builtin ? '內建速度項目' : '自訂花式項目'} · 簡稱：${escapeHtml(ev.shortName || ev.name)} · ${cnt} 筆紀錄</div>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="openManagePbEventsModal('${ev.id}')" class="px-2 py-1 rounded-lg bg-white border border-slate-200 font-bold">改</button>
+                    ${ev.builtin ? '' : `<button type="button" onclick="confirmDeletePbEvent(${idx})" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 font-bold">刪</button>`}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="font-black text-slate-800">${editingEv ? `編輯「${escapeHtml(editingEv.name)}」` : '新增自訂花式動作 PB'}</div>
+              ${editingEv ? `<button type="button" onclick="openManagePbEventsModal('')" class="text-[10px] font-bold text-slate-500 underline">取消編輯</button>` : ''}
+            </div>
+            ${!editingEv ? `
+              <div>
+                <div class="text-[10px] font-bold text-slate-500 mb-1">一按快選常用花式：</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${PB_TRICK_SUGGESTIONS.map((s, sIdx) => `<button type="button" onclick="applyPbSuggestion(${sIdx})" class="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[11px] font-bold">${escapeHtml(s.name)}</button>`).join('')}
+                </div>
+              </div>
+            ` : ''}
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">項目／動作名稱 *</label>
+                <input type="text" id="pb-ev-name" value="${editingEv ? escapeHtml(editingEv.name) : ''}" placeholder="如：交叉開、二重跳" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">表格簡稱（選填）</label>
+                <input type="text" id="pb-ev-short" value="${editingEv ? escapeHtml(editingEv.shortName || '') : ''}" placeholder="留空自動取前 8 字" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">單位</label>
+                <select id="pb-ev-unit" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold">
+                  ${['下', '次', '秒', '級', '組'].map(u => `<option value="${u}" ${(editingEv ? editingEv.unit : '下') === u ? 'selected' : ''}>${u}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-0.5">類別</label>
+                <select id="pb-ev-cat" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold">
+                  <option value="trick" ${(editingEv ? editingEv.category : 'trick') === 'trick' ? 'selected' : ''}>花式動作</option>
+                  <option value="speed" ${(editingEv ? editingEv.category : 'trick') === 'speed' ? 'selected' : ''}>速度耐力</option>
+                </select>
+              </div>
+            </div>
+            <button type="button" onclick="savePbEventForm('${editingEv ? editingEv.id : ''}')" class="w-full bg-purple-600 text-white font-black py-2.5 rounded-xl">${editingEv ? '儲存項目修改' : '＋ 新增 PB 項目'}</button>
+          </div>
+        </div>
+      `);
+    }
+    function applyPbSuggestion(idx) {
+      const s = PB_TRICK_SUGGESTIONS[idx];
+      if (!s) return;
+      const nEl = document.getElementById('pb-ev-name');
+      const sEl = document.getElementById('pb-ev-short');
+      const uEl = document.getElementById('pb-ev-unit');
+      const cEl = document.getElementById('pb-ev-cat');
+      if (nEl) nEl.value = s.name;
+      if (sEl) sEl.value = s.shortName;
+      if (uEl) uEl.value = s.unit;
+      if (cEl) cEl.value = 'trick';
+    }
+    function savePbEventForm(editingId) {
+      const name = (document.getElementById('pb-ev-name')?.value || '').trim();
+      if (!name) return showToast('請輸入項目／動作名稱', false, true);
+      const shortName = (document.getElementById('pb-ev-short')?.value || '').trim() || name.slice(0, 8);
+      const unit = (document.getElementById('pb-ev-unit')?.value || '下').trim() || '下';
+      const category = document.getElementById('pb-ev-cat')?.value === 'speed' ? 'speed' : 'trick';
+      const list = getPbEvents();
+      if (editingId) {
+        const target = list.find(e => e.id === editingId);
+        if (target) {
+          target.name = name;
+          target.shortName = shortName;
+          target.unit = unit;
+          target.category = category;
+        }
+        state.settings.pbEvents = list;
+        persistState();
+        openManagePbEventsModal('');
+        renderApp();
+        showToast(`已更新「${name}」`);
+      } else {
+        if (list.some(e => e.name === name)) return showToast(`已有相同名稱項目「${name}」`, false, true);
+        const newId = `pb_ev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+        list.push({ id: newId, name, shortName, unit, category, builtin: false });
+        state.settings.pbEvents = list;
+        uiState.pbSelectedEventId = newId;
+        uiState.pbViewMode = 'dates';
+        persistState();
+        openManagePbEventsModal('');
+        renderApp();
+        showToast(`已新增花式 PB 項目「${name}」`);
+      }
+    }
+    function confirmDeletePbEvent(idx) {
+      const ev = (window._pbManageEvents || [])[idx];
+      if (!ev || ev.builtin) return;
+      const cnt = (state.pbLogs || []).filter(l => l.eventId === ev.id).length;
+      openModal(`
+        <div class="text-center py-2">
+          <h3 class="text-base font-black text-rose-600">刪除項目「${escapeHtml(ev.name)}」？</h3>
+          <p class="text-xs text-slate-500 mt-1.5 mb-5">${cnt > 0 ? `將會一併移除此項目下的 ${cnt} 筆 PB 成績紀錄，無法復原。` : '確定移除此自訂 PB 項目？'}</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="openManagePbEventsModal('')" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">取消</button>
+            <button onclick="deletePbEvent('${ev.id}')" class="py-2.5 rounded-xl bg-rose-600 text-white font-bold text-xs">確認刪除</button>
+          </div>
+        </div>
+      `);
+    }
+    function deletePbEvent(eventId) {
+      state.settings.pbEvents = getPbEvents().filter(e => e.id !== eventId || e.builtin);
+      if (Array.isArray(state.pbLogs)) state.pbLogs = state.pbLogs.filter(l => l.eventId !== eventId);
+      if (state.pbEventDates) delete state.pbEventDates[eventId];
+      if (uiState.pbSelectedEventId === eventId) uiState.pbSelectedEventId = 'cycle_30s';
+      persistState();
+      openManagePbEventsModal('');
+      renderApp();
+      showToast('已刪除自訂 PB 項目');
+    }
+    function exportPbCSV() {
+      const events = getPbEvents();
+      const students = state.students.slice().sort((a, b) => a.name.localeCompare(b.name, 'zh-HK'));
+      if (students.length === 0) return showToast('暫無學生資料可匯出', false, true);
+      const rows = [
+        ['【歷來最佳 PB 總表】'],
+        ['學生姓名', '狀態', '班別', ...events.map(e => `${e.name}(${e.unit})`), ...events.map(e => `${e.name}更新日`)]
+      ];
+      students.forEach(stu => {
+        const bests = events.map(e => getStudentEventBest(stu.id, e.id));
+        rows.push([
+          stu.name,
+          stu.archived ? '已封存' : '現役',
+          getStudentGroups(stu).join('/'),
+          ...bests.map(b => b ? b.value : ''),
+          ...bests.map(b => b ? (b.date || '舊紀錄') : '')
+        ]);
+      });
+      rows.push([]);
+      rows.push(['【分日測驗明細】']);
+      rows.push(['測驗日期', '項目', '類別', '學生姓名', '成績', '單位', '備註']);
+      const sortedLogs = (state.pbLogs || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.eventId.localeCompare(b.eventId));
+      sortedLogs.forEach(l => {
+        const stu = state.students.find(s => s.id === l.studentId);
+        const ev = events.find(e => e.id === l.eventId);
+        if (!stu || !ev) return;
+        rows.push([l.date || '舊紀錄', ev.name, ev.category === 'trick' ? '花式動作' : '速度耐力', stu.name, l.value, ev.unit, l.note || '']);
+      });
+      downloadCSVFile(rows, `${sanitizeFilename(state.settings.orgName || 'JTI')}_PB紀錄表_${getLocalTodayStr()}.csv`);
+      showToast('已匯出 PB 總表與明細 CSV');
+    }
+
+    // 18. 主渲染循環 & Service Worker 離線快取註冊
     function renderApp() {
       updateHeaderAndNav();
       const container = document.getElementById('app-container');
       if (uiState.activeTab === 'rollcall') { container.innerHTML = renderRollCallTab(); restoreChipsScroll(); }
       else if (uiState.activeTab === 'weekly') container.innerHTML = renderWeeklyTab();
       else if (uiState.activeTab === 'billing') container.innerHTML = renderBillingTab();
+      else if (uiState.activeTab === 'pb') container.innerHTML = renderPbTab();
       else if (uiState.activeTab === 'reports') container.innerHTML = renderReportsTab();
       else container.innerHTML = renderSettingsTab();
     }
+    let _swWaitingWorker = null;
+    function applySwUpdate() {
+      if (_swWaitingWorker) {
+        _swWaitingWorker.postMessage({ type: 'SKIP_WAITING' });
+      } else {
+        window.location.reload();
+      }
+    }
+    function registerOfflineServiceWorker() {
+      if (!('serviceWorker' in navigator)) return;
+      const isSecureLocal = window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      if (!isSecureLocal) return;
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      });
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).then(reg => {
+          const notifyUpdate = (worker) => {
+            _swWaitingWorker = worker;
+            const banner = document.getElementById('sw-update-banner');
+            if (banner) banner.classList.remove('hidden');
+          };
+          if (reg.waiting && navigator.serviceWorker.controller) {
+            notifyUpdate(reg.waiting);
+          }
+          reg.addEventListener('updatefound', () => {
+            const newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                notifyUpdate(newWorker);
+              }
+            });
+          });
+        }).catch(() => {});
+      });
+    }
     hydrateLogoImages();
-    initializeApp();</script>
+    initializeApp();
+    registerOfflineServiceWorker();</script>
 </body>
 </html>
